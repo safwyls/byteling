@@ -250,19 +250,6 @@ void setLed(uint8_t r, uint8_t g, uint8_t b) {
 // Flashes asked for over the API: phases of 150 ms, on for the even ones (2 per flash).
 volatile int gLedPhases = 0;
 volatile uint32_t gLedPhaseMs = 0;
-bool hostHasLed() {
-#if HAS_RGB_LED || defined(PIN_STATUS_LED)
-  return true;
-#else
-  return false;
-#endif
-}
-bool hostLedFlash(int n) {
-  if (!hostHasLed()) return false;
-  gLedPhaseMs = millis();
-  gLedPhases = n * 2;
-  return true;
-}
 
 bool bootDown() {
   return digitalRead(PIN_BOOT) == LOW;
@@ -612,6 +599,22 @@ void webhookPoll() {
 }
 
 }  // namespace
+
+// Outside the namespace above, so they replace api.cpp's weak defaults (inside it, they didn't:
+// the app's LED flash and Settings > Test LED did nothing on any board).
+bool hostHasLed() {
+#if HAS_RGB_LED || defined(PIN_STATUS_LED)
+  return true;
+#else
+  return false;
+#endif
+}
+bool hostLedFlash(int n) {
+  if (!hostHasLed()) return false;
+  gLedPhaseMs = millis();
+  gLedPhases = n * 2;
+  return true;
+}
 
 // ---- host hooks (host.h, api.h) ----------------------------------------------------------
 void hostSave() {
