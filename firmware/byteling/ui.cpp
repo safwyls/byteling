@@ -105,7 +105,9 @@ struct Touch {
   bool used;               // this touch already did something (long press, scrub)
 } tc;
 uint32_t pokeCool = 0;
-constexpr int WHEEL_ROW = 36, DRAG_STEP = 26;
+constexpr int WHEEL_ROW = UI_TALL ? 44 : 36, DRAG_STEP = UI_TALL ? 32 : 26;
+constexpr int BAR_ICON = UI_TALL ? 48 : 24;     // icons in the top and bottom bars
+constexpr int BACK_W = UI_TALL ? 150 : 100;     // the touch BACK button
 // Rows shown above and below the touch wheel's middle row: 1 on the 172-row boards, more when the
 // scene is taller.
 constexpr int WHEEL_SIDE = ((SCENE_Y1 - SCENE_Y0 - 4) / 2 - 18) / WHEEL_ROW;
@@ -116,9 +118,9 @@ float sinT(float hz, float ph = 0) { return sinf((now / 1000.f) * 6.2832f * hz +
 const Sheet& icons() { return sheetGet("icons"); }
 const Sheet& items() { return sheetGet("items"); }
 
-void drawIcon(int f, int cx, int y, SpriteMode m = SPR_NORMAL) {
+void drawIcon(int f, int cx, int y, SpriteMode m = SPR_NORMAL, int px = 24) {
   const Sheet& s = icons();
-  int k = sheetScale(s, 24);
+  int k = sheetScale(s, px);
   sprite(s, f, cx - s.w * k / 2, y, k, false, m);
 }
 
@@ -170,6 +172,111 @@ float localHour() {
 
 const char* petName() { return gSettings.nick[0] ? gSettings.nick : petSpecies(*P).name; }
 
+// ---- icon tiles (the tall layout's short menus) -----------------------------------
+// FEED, TRAIN, BATTLE, a peer's menu and START OVER? show their choices side by side as big
+// icons with a label, instead of a list. Tilt (or a tap on touch boards) picks between them.
+enum TileSrc : uint8_t { TS_NONE, TS_ICON, TS_ITEM, TS_EGG };
+struct Tile { TileSrc src; uint8_t frame; };
+
+bool menuTiles() {
+  return UI_TALL && (menuId == M_FEED || menuId == M_TRAIN || menuId == M_BATTLE || menuId == M_PEER || menuId == M_NEWEGG);
+}
+
+Tile tileFor(int i) {
+  switch (menuId) {
+    case M_FEED: return i == 0 ? Tile{TS_ITEM, T_MEAT} : i == 1 ? Tile{TS_ITEM, T_PROTEIN} : Tile{TS_ITEM, T_GIFT};
+    case M_TRAIN: return i == 0 ? Tile{TS_ITEM, T_ENERGY} : Tile{TS_ICON, I_TRAIN};
+    case M_BATTLE: return i == 0 ? Tile{TS_ICON, I_BATTLE} : Tile{TS_ICON, I_LINK};
+    case M_PEER: return i == 0 ? Tile{TS_ICON, I_BATTLE} : i == 1 ? Tile{TS_ITEM, T_GIFT} : Tile{TS_ITEM, T_PILL};
+    case M_NEWEGG: return i == 0 ? Tile{TS_ITEM, T_HEART} : Tile{TS_EGG, 0};
+    default: return Tile{TS_NONE, 0};
+  }
+}
+
+// A tile's label: the menu row without its "(...)" note or "YES, "/"NO, " lead-in. A count at the
+// end ("TREAT X2") goes in `badge`, shown in the tile's corner.
+void tileLabel(int i, char* out, size_t n, char* badge, size_t bn) {
+  const char* t = menuItems[i];
+  const char* comma = strstr(t, ", ");
+  if (comma) t = comma + 2;
+  size_t k = 0;
+  while (t[k] && k + 1 < n && !(t[k] == ' ' && t[k + 1] == '(')) { out[k] = t[k]; k++; }
+  out[k] = 0;
+  badge[0] = 0;
+  char* x = strrchr(out, ' ');
+  if (x && x[1] == 'X' && isdigit((unsigned char)x[2])) {
+    snprintf(badge, bn, "%s", x + 1);
+    *x = 0;
+  }
+}
+
+// Where the tiles go: a panel at the top of the scene (the title is in the top bar on touch boards).
+constexpr int TILE_H = 112;
+int tilePanelY() { return SCENE_Y0 + 4; }
+int tileTop() { return tilePanelY() + (touchUi ? 8 : 26); }
+void tileRect(int i, int& x, int& w) {
+  int n = menuCount < 1 ? 1 : menuCount;
+  w = (W - 24 - (n - 1) * 8) / n;
+  if (w > 120) w = 120;
+  int total = n * w + (n - 1) * 8;
+  x = (W - total) / 2 + i * (w + 8);
+}
+int tileAt(int x, int y) {
+  if (y < tileTop() - 6 || y >= tileTop() + TILE_H + 6) return -1;
+  for (int i = 0; i < menuCount; i++) {
+    int tx, tw;
+    tileRect(i, tx, tw);
+    if (x >= tx - 4 && x < tx + tw + 4) return i;
+  }
+  return -1;
+}
+
+void drawTileArt(const Tile& t, int cx, int cy, SpriteMode m) {
+  const Sheet* sh = nullptr;
+  int f = t.frame;
+  if (t.src == TS_ICON) sh = &icons();
+  else if (t.src == TS_ITEM) sh = &items();
+  else if (t.src == TS_EGG) { sh = &sheetGet(SPECIES[SP_EGG].sheet); f = creatureFrame(*sh, F_IDLE_A); }
+  if (!sh || !sh->px) return;
+  int k = sh->w ? 64 / sh->w : 1;
+  if (k < 1) k = 1;
+  sprite(*sh, f, cx - sh->w * k / 2, cy - sh->h * k / 2, k, false, m);
+}
+
+void drawMenuTiles() {
+  int py = tilePanelY(), ty = tileTop();
+  panel(8, py, W - 16, ty - py + TILE_H + 8);
+  if (!touchUi) text(18, py + 6, menuTitle, C_GOLD);
+  for (int i = 0; i < menuCount; i++) {
+    int tx, tw;
+    tileRect(i, tx, tw);
+    bool sel = !touchUi && i == menuSel;
+    bool held = touchUi && tc.down && !tc.moved && tileAt(tc.cx, tc.cy) == i;
+    rectBlend(tx, ty, tw, TILE_H, sel || held ? C_ACC : C_PANEL, held ? 130 : sel ? 60 : 160);
+    frame(tx, ty, tw, TILE_H, sel || held ? C_ACC : blend(C_PANEL, C_EDGE, 110));
+    int bob = sel && ((now / 300) & 1) ? 1 : 0;
+    drawTileArt(tileFor(i), tx + tw / 2, ty + 40 - bob, SPR_NORMAL);
+    char lb[24], badge[8];
+    tileLabel(i, lb, sizeof lb, badge, sizeof badge);
+    uint16_t lc = sel || held ? C_TEXT : C_DIM;
+    char* sp = strchr(lb, ' ');
+    if (textWidth(lb, 2) <= tw - 6) {
+      textCentered(tx + tw / 2, ty + 88, lb, lc, 2);
+    } else if (sp && textWidth(sp + 1, 2) <= tw - 6) {   // two lines: "GIFT" over "TREAT"
+      *sp = 0;
+      textCentered(tx + tw / 2, ty + 78, lb, lc, 2);
+      textCentered(tx + tw / 2, ty + 94, sp + 1, lc, 2);
+    } else {
+      textCentered(tx + tw / 2, ty + 92, lb, lc, 1);
+    }
+    if (badge[0]) {   // a count, on a dark tab so the icon doesn't swallow it
+      int bw = textWidth(badge, 2) + 6, bx = tx + tw - 3 - bw;
+      rectBlend(bx, ty + 3, bw, 19, C_PANEL, 220);
+      text(bx + 3, ty + 6, badge, C_GOLD, 2);
+    }
+  }
+}
+
 // ---- bars ---------------------------------------------------------------------
 const int SLOT_X[5] = {32, 96, 160, 224, 288};
 const int TOP_ICONS[5] = {I_STATUS, I_FEED, I_TRAIN, I_BATTLE, I_LINK};
@@ -191,7 +298,7 @@ bool backScreen() {
   return touchUi && (scr == S_STATUS || scr == S_MENU || scr == S_INFO || scr == S_LINK || scr == S_CHARGE || scr == S_SHAKE ||
                      scr == S_HISTORY);
 }
-bool onBack(int x, int y) { return y < SCENE_Y0 + 8 && x < 120; }
+bool onBack(int x, int y) { return y < SCENE_Y0 + 8 && x < BACK_W + 20; }
 
 constexpr int STATUS_PAGES = 5;
 const char* const STATUS_NAMES[STATUS_PAGES] = {"PROFILE", "CARE", "POWER", "RECORD", "GROWTH"};
@@ -201,13 +308,14 @@ void drawTouchBars() {
   rect(0, SCENE_Y1, W, H - SCENE_Y1, C_BAR);
   hline(0, SCENE_Y0 - 1, W, blend(C_BAR, C_EDGE, 110));
   hline(0, SCENE_Y1, W, blend(C_BAR, C_EDGE, 110));
-  if (tc.down && onBack(tc.cx, tc.cy)) rectBlend(2, 2, 100, SCENE_Y0 - 5, C_EDGE, 80);
-  frame(2, 2, 100, SCENE_Y0 - 5, blend(C_BAR, C_EDGE, 160));
-  text(14, 7, "< BACK", C_ACC);
+  if (tc.down && onBack(tc.cx, tc.cy)) rectBlend(2, 2, BACK_W, SCENE_Y0 - 5, C_EDGE, 80);
+  frame(2, 2, BACK_W, SCENE_Y0 - 5, blend(C_BAR, C_EDGE, 160));
+  if (UI_TALL) textCentered(2 + BACK_W / 2, (SCENE_Y0 - 22) / 2, "< BACK", C_ACC, 3);
+  else text(14, 7, "< BACK", C_ACC);
   const char* title = "";
   const char* hint = "";
   switch (scr) {
-    case S_MENU: title = menuTitle; hint = "DRAG TO SCROLL - TAP THE MIDDLE TO PICK"; break;
+    case S_MENU: title = menuTitle; hint = menuTiles() ? "TAP ONE TO PICK" : "DRAG TO SCROLL - TAP THE MIDDLE TO PICK"; break;
     case S_STATUS: title = STATUS_NAMES[statusPage]; hint = "SWIPE OR TAP FOR THE NEXT PAGE"; break;
     case S_INFO:
       title = wifiInfo ? "WIFI" : "ABOUT";
@@ -226,17 +334,25 @@ void drawTouchBars() {
     case S_SHAKE: title = "SHAKE"; break;
     default: break;
   }
-  int tw = textWidth(title);
-  textShadow(W - 10 - tw, 7, title, C_GOLD);
+  if (UI_TALL) {
+    int ts = textWidth(title, 3) <= W - BACK_W - 16 ? 3 : 2;
+    textShadow(W - 10 - textWidth(title, ts), (SCENE_Y0 - 7 * ts) / 2, title, C_GOLD, ts);
+  } else {
+    textShadow(W - 10 - textWidth(title), 7, title, C_GOLD);
+  }
+  // The bottom bar: page dots and a hint, centred in it.
+  int hs = UI_TALL && textWidth(hint, 2) <= W - 8 ? 2 : 1;
+  int bh = H - SCENE_Y1, dot = UI_TALL ? 10 : 7, gap = UI_TALL ? 20 : 14;
+  int dotY = UI_TALL ? SCENE_Y1 + (bh - dot - 6 - 7 * hs) / 2 : SCENE_Y1 + 5;
   if (scr == S_STATUS) {
     for (int i = 0; i < STATUS_PAGES; i++) {
-      int x = W / 2 - (STATUS_PAGES - 1) * 7 + i * 14;
-      if (i == statusPage) rect(x - 3, SCENE_Y1 + 5, 7, 7, C_ACC);
-      else frame(x - 3, SCENE_Y1 + 5, 7, 7, C_DIM);
+      int x = W / 2 - (STATUS_PAGES - 1) * gap / 2 + i * gap;
+      if (i == statusPage) rect(x - dot / 2, dotY, dot, dot, C_ACC);
+      else frame(x - dot / 2, dotY, dot, dot, C_DIM);
     }
-    textCentered(W / 2, SCENE_Y1 + 16, hint, C_DIM, 1);
+    textCentered(W / 2, UI_TALL ? dotY + dot + 6 : SCENE_Y1 + 16, hint, C_DIM, hs);
   } else {
-    textCentered(W / 2, SCENE_Y1 + 11, hint, C_DIM, 1);
+    textCentered(W / 2, UI_TALL ? SCENE_Y1 + (bh - 7 * hs) / 2 : SCENE_Y1 + 11, hint, C_DIM, hs);
   }
 }
 
@@ -251,13 +367,14 @@ void drawBars() {
     bool top = i < 5;
     int cx = SLOT_X[top ? i : i - 5], y = top ? 2 : SCENE_Y1 + 3;
     if ((cursor == i && scr == S_HOME) || touched == i) {
-      rectBlend(cx - 16, y - 2, 32, 26, C_EDGE, 70);
-      frame(cx - 16, y - 2, 32, 26, C_EDGE);
+      int hw = BAR_ICON + (UI_TALL ? 10 : 8);
+      rectBlend(cx - hw / 2, y - 2, hw, BAR_ICON + 2, C_EDGE, 70);
+      frame(cx - hw / 2, y - 2, hw, BAR_ICON + 2, C_EDGE);
     }
-    drawIcon(top ? TOP_ICONS[i] : BOT_ICONS[i - 5], cx, y - (cursor == i && ((now / 300) & 1) ? 1 : 0));
+    drawIcon(top ? TOP_ICONS[i] : BOT_ICONS[i - 5], cx, y - (cursor == i && ((now / 300) & 1) ? 1 : 0), SPR_NORMAL, BAR_ICON);
   }
   bool calling = petCalling(*P);
-  drawIcon(I_CALL, SLOT_X[4], SCENE_Y1 + 3, calling && ((now / 400) & 1) ? SPR_NORMAL : SPR_DARK);
+  drawIcon(I_CALL, SLOT_X[4], SCENE_Y1 + 3, calling && ((now / 400) & 1) ? SPR_NORMAL : SPR_DARK, BAR_ICON);
 }
 
 // A 5x7 lightning bolt for "charging".
@@ -771,10 +888,12 @@ void drawMenuWheel() {
     int ry = mid + d * WHEEL_ROW;
     if (d == 0) {
       bool held = tc.down && !tc.moved && tc.cy >= mid - WHEEL_ROW / 2 && tc.cy <= mid + WHEEL_ROW / 2;
-      rectBlend(22, ry - 16, W - 44, 32, C_ACC, held ? 130 : 60);
-      frame(22, ry - 16, W - 44, 32, C_ACC);
+      int rh = WHEEL_ROW - 4;
+      rectBlend(22, ry - rh / 2, W - 44, rh, C_ACC, held ? 130 : 60);
+      frame(22, ry - rh / 2, W - 44, rh, C_ACC);
     }
-    textCentered(W / 2, ry - 7, menuItems[i], d == 0 ? C_TEXT : C_DIM);
+    int ts = UI_TALL && textWidth(menuItems[i], 3) <= W - 52 ? 3 : 2;
+    textCentered(W / 2, ry - 7 * ts / 2, menuItems[i], d == 0 ? C_TEXT : C_DIM, ts);
   }
   if (menuSel > WHEEL_SIDE) textCentered(W - 30, top + 4, "^", C_DIM);
   if (menuSel < menuCount - 1 - WHEEL_SIDE) textCentered(W - 30, top + h - 18, "V", C_DIM);
@@ -784,6 +903,7 @@ void drawMenuWheel() {
 }
 
 void drawMenu() {
+  if (menuTiles()) { refreshSettings(); drawWorld(); drawMenuTiles(); return; }
   if (touchUi) { drawMenuWheel(); return; }
   refreshSettings();
   drawWorld();
@@ -1287,7 +1407,8 @@ void touchButton(int x, int y, int w, int h, const char* label, uint16_t c) {
   bool held = tc.down && tc.cx >= x && tc.cx < x + w && tc.cy >= y && tc.cy < y + h;
   rectBlend(x, y, w, h, c, held ? 150 : 60);
   frame(x, y, w, h, c);
-  textCentered(x + w / 2, y + h / 2 - 7, label, C_TEXT);
+  int ts = UI_TALL && textWidth(label, 3) <= w - 8 ? 3 : 2;
+  textCentered(x + w / 2, y + h / 2 - 7 * ts / 2, label, C_TEXT, ts);
 }
 
 void drawPrompt() {
@@ -1296,8 +1417,9 @@ void drawPrompt() {
     panel(16, SCENE_Y0 + 4, W - 32, SCENE_Y1 - SCENE_Y0 - 8);
     textCentered(W / 2, SCENE_Y0 + 12, "CHALLENGE FROM", C_TEXT);
     textCentered(W / 2, SCENE_Y0 + 32, prompter.f.name, C_GOLD);
-    touchButton(26, SCENE_Y0 + 56, 128, 50, "FIGHT", C_GOOD);
-    touchButton(166, SCENE_Y0 + 56, 128, 50, "NO", C_WARN);
+    constexpr int bh = UI_TALL ? 80 : 50;   // the tall layout: bigger targets
+    touchButton(26, SCENE_Y0 + 56, 128, bh, "FIGHT", C_GOOD);
+    touchButton(166, SCENE_Y0 + 56, 128, bh, "NO", C_WARN);
     return;
   }
   panel(20, SCENE_Y0 + 14, W - 40, 88);
@@ -1603,6 +1725,12 @@ bool touchInput(Input& in) {
       else if (in.swipe == 'R') in.tiltL = true;
       break;
     case S_MENU: {
+      if (menuTiles()) {
+        int i = tap ? tileAt(x, y) : -1;
+        if (i >= 0) { menuSel = i; in.press = true; }
+        else if (in.swipe == 'R') in.dbl = true;
+        break;
+      }
       if (tc.down && tc.moved && tc.y0 >= SCENE_Y0) {  // drag to scroll: finger up shows later items
         int sel = tc.sel0 + (tc.y0 - tc.cy) / DRAG_STEP;
         menuSel = sel < 0 ? 0 : sel >= menuCount ? menuCount - 1 : sel;

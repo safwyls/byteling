@@ -563,6 +563,14 @@ int main(int argc, char** argv) {
     };
     auto swipe = [](char d) { Input i = {}; i.swipe = d; frame(i); run(2); };
     const int MID = (SCENE_Y0 + SCENE_Y1) / 2;
+    // The tall layout shows TRAIN and FEED as tiles side by side: the middle of tile i of n.
+    auto tileX = [](int i, int n) {
+      int w = (gfx::W - 24 - (n - 1) * 8) / n;
+      if (w > 120) w = 120;
+      return (gfx::W - (n * w + (n - 1) * 8)) / 2 + i * (w + 8) + w / 2;
+    };
+    const int TILE_Y = SCENE_Y0 + 4 + 8 + 56;
+    (void)tileX; (void)TILE_Y;
     home();
     int speciesBefore = pet.species, hungerBefore = pet.hunger;
     pet.species = SP_NEBBIT; pet.asleep = 0; pet.lightsOn = 1; pet.poop = 0; pet.sick = pet.injured = 0;
@@ -572,11 +580,13 @@ int main(int argc, char** argv) {
     save("touch_train_menu");
     tap(40, 12);                     // BACK
     CHECK(!uiBusy(), "BACK leaves a menu");
-    tap(160, 12); tap(160, MID);     // TRAIN > CHARGE
+    if (UI_TALL) { tap(160, 12); tap(tileX(0, 2), TILE_Y); }   // TRAIN > CHARGE
+    else { tap(160, 12); tap(160, MID); }
     run(20); save("touch_charge");
     tap(40, 12);
     CHECK(!uiBusy(), "BACK quits training");
-    tap(160, 12); tap(160, MID + 36); tap(160, MID);   // TRAIN > SHAKE
+    if (UI_TALL) { tap(160, 12); tap(tileX(1, 2), TILE_Y); }   // TRAIN > SHAKE
+    else { tap(160, 12); tap(160, MID + 36); tap(160, MID); }
     run(50);
     { Input i = {}; i.touching = true; i.cx = 160; i.cy = 90;
       for (int k = 0; k < 14; k++) { i.scrubs = 1; frame(i); i.scrubs = 0; frame(i); frame(i); } }
@@ -585,12 +595,19 @@ int main(int argc, char** argv) {
     home();
     pet.hunger = 0;
     tap(96, 12);                     // FEED
-    tap(160, MID + 36);              // the row under the middle moves up into it (protein), no pick
-    CHECK(uiBusy() && pet.hunger == 0, "tapping a neighbour row only scrolls");
-    tap(160, MID - 36);              // back to meat
-    tap(160, MID);                   // the middle row picks it
-    run(120);
-    CHECK(pet.hunger == 1, "tapping the middle row picks it (hunger %d)", pet.hunger);
+    if (UI_TALL) {
+      save("touch_feed_tiles");
+      tap(tileX(0, pet.items[ITEM_TREAT] ? 3 : 2), TILE_Y);   // the MEAT tile picks it at once
+      run(120);
+      CHECK(pet.hunger == 1, "tapping the meat tile feeds it (hunger %d)", pet.hunger);
+    } else {
+      tap(160, MID + 36);              // the row under the middle moves up into it (protein), no pick
+      CHECK(uiBusy() && pet.hunger == 0, "tapping a neighbour row only scrolls");
+      tap(160, MID - 36);              // back to meat
+      tap(160, MID);                   // the middle row picks it
+      run(120);
+      CHECK(pet.hunger == 1, "tapping the middle row picks it (hunger %d)", pet.hunger);
+    }
     home();
     tap(288, SCENE_Y1 + 6);                // SETTINGS is the 4th bottom icon? no: the call light
     CHECK(!uiBusy(), "the call light isn't a button");

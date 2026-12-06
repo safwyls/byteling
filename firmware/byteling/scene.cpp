@@ -10,7 +10,8 @@ using namespace gfx;
 namespace {
 constexpr int SH = SCENE_Y1 - SCENE_Y0;   // 116 rows (more on a taller frame: SCENE_EXTRA)
 constexpr int HORIZON = SCENE_Y1 - 32;    // screen y of the horizon (112)
-constexpr int ART_H = 116;                // painted backgrounds' height on screen (58 rows at 2x)
+constexpr int ART_H = 116;
+constexpr int DY = SCENE_Y0 - 28;         // sky bodies placed for a 28-row top bar move down with it                // painted backgrounds' height on screen (58 rows at 2x)
 // The scene is drawn in 2x2 blocks, so it's cached at half resolution (18 KB instead of 74 KB,
 // which matters on boards without PSRAM). The few single pixels (stars) are kept in a list
 // and plotted on top when the cache is copied out.
@@ -149,13 +150,13 @@ void artBodies(Phase ph, WeatherKind wx) {
       if (clear || (h & 3) == 0) cput(x, y, blend(hex(0x6a6a90), hex(0xd0d0f0), (uint8_t)((h >> 20) & 255)));
     }
     if (clear) {
-      cdisc(250, 56, 14, hex(0xd8c8ff));      // big lilac moon
-      cdisc(246, 52, 4, hex(0xb0a0e0));
-      cdisc(256, 62, 3, hex(0xb0a0e0));
-      cdisc(206, 44, 5, hex(0x7af0ff));       // small cyan moon
+      cdisc(250, DY + 56, 14, hex(0xd8c8ff));      // big lilac moon
+      cdisc(246, DY + 52, 4, hex(0xb0a0e0));
+      cdisc(256, DY + 62, 3, hex(0xb0a0e0));
+      cdisc(206, DY + 44, 5, hex(0x7af0ff));       // small cyan moon
     }
   } else if (ph == PH_DAY && clear) {
-    cdisc(230, 56, 8, hex(0xfffff0));         // clear of the clock and weather text; dawn and dusk glow is painted
+    cdisc(230, DY + 56, 8, hex(0xfffff0));         // clear of the clock and weather text; dawn and dusk glow is painted
   }
 }
 
@@ -168,10 +169,10 @@ void buildBodies(Phase ph, WeatherKind wx) {
       if (clear || (h & 3) == 0) cput(x, y, blend(hex(0x8888aa), hex(0xffffff), (uint8_t)((h >> 20) & 255)));
     }
     if (clear) {
-      cdisc(250, 56, 14, hex(0xd8c8ff));      // big lilac moon
-      cdisc(246, 52, 4, hex(0xb0a0e0));
-      cdisc(256, 62, 3, hex(0xb0a0e0));
-      cdisc(206, 44, 5, hex(0x7af0ff));       // small cyan moon
+      cdisc(250, DY + 56, 14, hex(0xd8c8ff));      // big lilac moon
+      cdisc(246, DY + 52, 4, hex(0xb0a0e0));
+      cdisc(256, DY + 62, 3, hex(0xb0a0e0));
+      cdisc(206, DY + 44, 5, hex(0x7af0ff));       // small cyan moon
     }
   } else {
     // a ringed gas giant on the horizon
@@ -187,7 +188,7 @@ void buildBodies(Phase ph, WeatherKind wx) {
       if (y < HORIZON && (sinf(r) > 0 || x < 38 || x > 90)) cblock(x & ~1, y & ~1, hex(0xf0e0b0));
     }
     if (clear) {
-      int sx = ph == PH_DAY ? 270 : (ph == PH_DAWN ? 300 : 20), sy = ph == PH_DAY ? 48 : HORIZON - 14;
+      int sx = ph == PH_DAY ? 270 : (ph == PH_DAWN ? 300 : 20), sy = ph == PH_DAY ? DY + 48 : HORIZON - 14;
       cdisc(sx, sy, ph == PH_DAY ? 8 : 12, ph == PH_DAY ? hex(0xfffff0) : hex(0xffb060));
     }
   }
