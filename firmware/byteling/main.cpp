@@ -11,6 +11,7 @@
 #include <time.h>
 #include "api.h"
 #include "battery.h"
+#include "board.h"
 #include "ble.h"
 #include "buttons.h"
 #include "config.h"
@@ -334,9 +335,13 @@ CardTick cardTick(float volts = -1) {
 }
 
 float readBatteryV() {
+#if HAS_PMU
+  return pmuBatteryV() * battCalGain(gSettings);   // the AXP2101 measures it
+#else
   uint32_t sum = 0;
   for (int i = 0; i < 8; i++) sum += analogReadMilliVolts(PIN_BAT_ADC);
   return sum / 8.f / 1000.f * BAT_DIVIDER * BAT_ADC_SCALE * battCalGain(gSettings);
+#endif
 }
 
 [[noreturn]] void deepSleep(bool calling) {
@@ -349,7 +354,12 @@ float readBatteryV() {
 #else
   uint64_t mins = calling ? 2 : WAKE_CHECK_MIN;  // check back sooner while it's calling, to blink
   esp_sleep_enable_ext0_wakeup(GPIO_NUM_0, 0);
+#if HAS_RGB_LED
   pinMode(PIN_LED_RGB, INPUT);  // the board's pull-up keeps the LED data line idle
+#endif
+#if BOARD_AMOLED18
+  boardSleep();                 // touch controller and panel supply off
+#endif
 #endif
   (void)calling;
   esp_sleep_enable_timer_wakeup(mins * 60ULL * 1000000ULL);
@@ -686,6 +696,9 @@ void setup() {
   c6WakePinsOff();  // in case the last run slept and restarted (see c6WakePinsOff)
 #endif
   pinMode(PIN_BOOT, INPUT_PULLUP);
+#if BOARD_AMOLED18
+  boardBegin();   // I2C, panel and touch resets, PMU (the battery reading below needs it)
+#endif
 #ifdef PIN_STATUS_LED
   pinMode(PIN_STATUS_LED, OUTPUT);
   // Weakest drive: plenty with a series resistor, and it holds the current down if there isn't
@@ -793,7 +806,11 @@ void loop() {
     gauge.update(readBatteryV(), lastBatt ? (now - lastBatt) / 1000.f : 2.f);
     gWorld.battPct = gauge.percent();
     gWorld.battV = gauge.volts;
+#if HAS_PMU
+    gWorld.battCharging = pmuCharging();   // the charger says so: no need to guess from the voltage
+#else
     gWorld.battCharging = gauge.charging;
+#endif
     lastBatt = now;
   }
   linkPoll(gWorld, gPet);
@@ -810,6 +827,17 @@ void loop() {
     bootToggle = in.press || in.dbl || in.triple;
     in.press = in.dbl = in.triple = in.clear = false;
   }
+#if HAS_PMU
+  // The PWR button (through the PMU): a short press turns the screen off or on, whatever the
+  // BOOT setting; a long one puts it to sleep.
+  static uint32_t lastKeys = 0;
+  if (now - lastKeys >= 100) {
+    lastKeys = now;
+    uint8_t k = pmuKeys();
+    if (k & PMU_KEY_SHORT) { bootToggle = true; anyInput = true; }
+    if (k & PMU_KEY_LONG) gSleepReq = true;   // even with the screen off
+  }
+#endif
   // Turned off with BOOT, only BOOT turns it back on: moving it, touching it, a call or a
   // challenge don't, and none of them count as use (so it still goes to sleep when idle).
   static bool manualOff = false, busyWas = false;
@@ -889,7 +917,12 @@ void loop() {
   // A flat battery: sleep before the 3.3 V rail sags (the screen dims and flickers, and the chip
   // browns out and restarts). It wakes as usual and goes straight back to sleep until it's charged.
   static uint32_t lowSince = 0;
-  if (!gauge.charging && gauge.volts > 2.5f && gauge.volts < LOW_BATT_V) {
+#if HAS_PMU
+  bool onUsb = gauge.charging || gWorld.battCharging;
+#else
+  bool onUsb = gauge.charging;
+#endif
+  if (!onUsb && gauge.volts > 2.5f && gauge.volts < LOW_BATT_V) {
     if (!lowSince) lowSince = now | 1;
   } else {
     lowSince = 0;

@@ -1,4 +1,5 @@
-// ST7789 on the 1.47B, driven sideways: 320 x 172 landscape.
+// The display, driven sideways as a 320 x 172 landscape frame: ST7789/JD9853 on the 1.47 boards
+// (lcd.cpp), or scaled up on the AMOLED-1.8 (lcd_amoled.cpp).
 #pragma once
 #include <stdint.h>
 

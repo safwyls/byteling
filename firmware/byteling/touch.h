@@ -1,5 +1,5 @@
-// AXS5106L capacitive touch (ESP32-C6-Touch-LCD-1.47). Shares the I2C bus with the IMU, so it's
-// read from the same task. On boards without touch these do nothing.
+// Capacitive touch: AXS5106L (ESP32-C6-Touch-LCD-1.47), FT3168/CST816 (ESP32-S3-Touch-AMOLED-1.8).
+// Shares the I2C bus with the IMU, so it's read from the same task. On boards without touch these do nothing.
 #pragma once
 #include <stdint.h>
 

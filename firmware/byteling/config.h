@@ -1,9 +1,15 @@
-// Byteling configuration. One source tree builds for two boards, picked by the chip:
+// Byteling configuration. One source tree builds for three boards:
 //   ESP32-S3: Waveshare ESP32-S3-LCD-1.47B (ESP32-S3R8, 8 MB PSRAM). Pins as in SkullDice.
 //   ESP32-C6: Waveshare ESP32-C6-Touch-LCD-1.47 (ESP32-C6FH8, 8 MB flash, no PSRAM, touch).
+//   ESP32-S3 + BOARD_AMOLED18: Waveshare ESP32-S3-Touch-AMOLED-1.8 (also sold under other brands,
+//     e.g. Meshnology). The S3 boards share a chip, so this one is picked by board_variant.h,
+//     which tools/build_amoled.sh writes into its staged copy of the sketch.
 #pragma once
 #if __has_include(<sdkconfig.h>)
 #include <sdkconfig.h>   // CONFIG_IDF_TARGET_*
+#endif
+#if __has_include("board_variant.h")
+#include "board_variant.h"
 #endif
 
 #define FW_NAME     "Byteling"
@@ -66,6 +72,75 @@
 #define PIN_BAT_ADC    0           // 200K/100K divider
 #define BAT_DIVIDER    3.0f
 #define BAT_ADC_SCALE  1.0f
+
+#elif BOARD_AMOLED18
+// ============================ ESP32-S3-Touch-AMOLED-1.8 ==================================
+// Pins from Waveshare's examples (github.com/waveshareteam/ESP32-S3-Touch-AMOLED-1.8). Two
+// hardware versions, told apart at boot by which touch controller answers:
+//   V1: SH8601 panel driver + FT3168 touch (0x38)
+//   V2 (shipping from May 2026): CO5300 panel driver + CST816/CST820 touch (0x15); its panel RAM
+//       starts 16 columns in.
+// The 368x448 AMOLED runs sideways (448 x 368) and shows the 320x172 game frame scaled 1.4x
+// (448 x 241), centred, with black bands above and below (black costs nothing on an AMOLED).
+#define BOARD_ID       "esp32s3-amoled18"
+#define PIN_LCD_CS     12
+#define PIN_LCD_SCLK   11
+#define PIN_LCD_D0     4
+#define PIN_LCD_D1     5
+#define PIN_LCD_D2     6
+#define PIN_LCD_D3     7
+#define LCD_QSPI_HZ    40000000    // Waveshare's speed; the pins go through the GPIO matrix
+#define AMO_NATIVE_W   368         // panel's own columns
+#define AMO_NATIVE_H   448         // panel's own rows
+#define AMO_V2_XGAP    16          // CO5300 panel: first visible column (Waveshare's esp-idf demo)
+
+// One I2C bus for everything: IMU, touch, PMU (AXP2101 0x34), RTC, IO expander (TCA9554 0x20)
+#define PIN_IMU_SDA    15
+#define PIN_IMU_SCL    14
+#define IMU_ADDR       0x6B
+#define IMU_ADDR_ALT   0x6A
+// Same mapping as the 1.47B until it's checked on hardware (the boot log prints gravity); if
+// tilting right moves the cursor left, flip TILT_SIGN (or Settings > Flip, which flips both).
+#define IMU_GX_SRC     0
+#define IMU_GX_SIGN    (+1)
+#define IMU_GY_SRC     1
+#define IMU_GY_SIGN    (-1)
+#define IMU_GZ_SRC     2
+#define IMU_GZ_SIGN    (-1)
+#define TILT_SIGN      (+1)
+
+// Touch: FT3168 (V1) or CST816 (V2), same register layout for one finger. Reset is on the expander.
+#define PIN_TP_INT     21
+#define TP_ADDR        0x38        // V1; touch.cpp tries TP_ADDR_V2 if this one doesn't answer
+#define TP_ADDR_V2     0x15
+#define TP_MIRROR_X    0
+#define TP_MIRROR_Y    0
+#define SWIPE_PX       24          // in game pixels (a finger covers fewer of them on this screen)
+
+// IO expander bits (Waveshare's board_variant.c)
+#define EXP_ADDR       0x20
+#define EXP_LCD_RST    0x01
+#define EXP_LCD_PWR    0x02
+#define EXP_TP_RST     0x04
+#define EXP_SD_D3      0x80        // the card's D3/CS: held high so it stays in SD mode
+
+// Power: AXP2101 does the charging and measures the battery (no ADC divider on this board).
+#define HAS_PMU        1
+#define PMU_ADDR       0x34
+// Charge current, set at every boot. The AXP2101 takes 0-1000 mA in firmware; keep it at or under
+// 1C of the cell (0.5C is kinder). 200 mA suits the cell that fits inside the stock case (3.85 x 24
+// x 28 mm, ~250-300 mAh); raise it for a bigger one (e.g. 500 for a 1000 mAh cell).
+#define PMU_CHARGE_MA  200
+#define PIN_SPK_EN     46          // speaker amplifier enable: kept low (unused)
+
+#define PIN_BOOT       0           // BOOT button, active low; wakes it from deep sleep
+// The PWR button goes to the AXP2101: a short press turns the screen on/off, a long press
+// (~1.5 s) puts it to sleep. Held ~6 s the PMU cuts power outright (the pet is kept: see coldGap).
+// ---- microSD (SD_MMC, 1-bit; D3 is on the expander) ---------------------------------------
+#define PIN_SD_CLK     2
+#define PIN_SD_CMD     1
+#define PIN_SD_D0      3
+#define SD_1BIT        1
 
 #else
 // ================================ ESP32-S3-LCD-1.47B =====================================

@@ -178,6 +178,7 @@ void dayOf(int64_t t, char* out, size_t n) {
 const char* boardShort(const char* id) {
   if (strstr(id, "c6")) return "C6";
   if (!strcmp(id, "esp32-lcd")) return "S3";
+  if (strstr(id, "amoled")) return "AMOLED";
   return "?";
 }
 
@@ -244,6 +245,12 @@ bool mount() {
     return false;
   }
   return true;
+#elif SD_1BIT
+  // AMOLED-1.8: one data line; D3 is held high by the IO expander (boardBegin).
+  SD_MMC.setPins(PIN_SD_CLK, PIN_SD_CMD, PIN_SD_D0);
+  if (SD_MMC.begin(MNT, true, false, SDMMC_FREQ_DEFAULT, 2)) return true;
+  snprintf(gMountErr, sizeof gMountErr, "SD_MMC didn't start");
+  return false;
 #else
   SD_MMC.setPins(PIN_SD_CLK, PIN_SD_CMD, PIN_SD_D0, PIN_SD_D1, PIN_SD_D2, PIN_SD_D3);
   if (SD_MMC.begin(MNT, false, false, SDMMC_FREQ_DEFAULT, 2)) return true;

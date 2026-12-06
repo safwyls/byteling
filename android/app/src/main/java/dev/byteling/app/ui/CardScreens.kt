@@ -198,6 +198,7 @@ private fun BackupsPage(vm: AppViewModel) {
 private fun boardName(id: String) = when {
     id.contains("c6") -> "C6 touch"
     id == "esp32-lcd" -> "S3"
+    id.contains("amoled") -> "S3 AMOLED"
     else -> id
 }
 

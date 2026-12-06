@@ -6,6 +6,8 @@
 // Landscape: MADCTL sets MV (swap rows/columns), so CASET spans the long 320-px side and
 // RASET the 172-px side, which starts at panel RAM row 34 of 240. 240 - 172 - 34 = 34, so
 // the same window works for both orientations; flipping only changes MX/MY.
+#include "config.h"
+#if !BOARD_AMOLED18   // that board: lcd_amoled.cpp
 #include <Arduino.h>
 #include <esp_arduino_version.h>
 #include <esp_heap_caps.h>
@@ -244,3 +246,4 @@ void lcdSleep() {
   cmd(0x10);  // SLPIN
   delay(10);
 }
+#endif  // !BOARD_AMOLED18

@@ -45,6 +45,37 @@ What's different on this board:
 - **Memory.** There's no PSRAM, so uploaded sprite sheets are drawn straight from flash: each sheet
   has its own fixed slot in a raw partition, so uploads don't share a free-space pool.
 
+### Waveshare ESP32-S3-Touch-AMOLED-1.8
+
+Also sold under other names (Meshnology's "ESP32-S3 1.8inch AMOLED Development Board" is this
+board). Same chip and flash layout as the 1.47B, so it needs its own build:
+
+    esptool --chip esp32s3 write-flash 0x0 byteling-amoled18-merged.bin
+
+Build with `firmware/tools/build_amoled.sh` (it stages the sketch with a `board_variant.h` that
+selects this board). In the Arduino IDE: the 1.47B's settings, plus a `board_variant.h` next to
+`byteling.ino` containing `#define BOARD_AMOLED18 1`.
+
+What's different on this board:
+
+- **Screen.** The 368x448 AMOLED runs sideways. The 320x172 game is scaled 1.4x to fill its width
+  (448x241), with black bands above and below. Both hardware versions work: V1 (SH8601 + FT3168) and
+  V2 (CO5300 + CST816, shipping since May 2026). Which one it is gets detected at boot and printed on
+  the serial log. Brightness is the panel's own register, since an AMOLED has no backlight.
+- **Touch** works as on the C6 board.
+- **PWR button** (through the AXP2101): a short press turns the screen off or on. A long press
+  (1.5 s) puts it to sleep, and BOOT wakes it. Holding it 6 s makes the PMU cut power completely.
+- **Battery.** The AXP2101 reads the cell and reports charging, so there's no ADC calibration to
+  do. It charges at `PMU_CHARGE_MA` (`config.h`, written at every boot): 200 mA, which suits the
+  ~3.85 x 24 x 28 mm cell that fits inside the stock case. Raise it for a bigger cell, keeping it at
+  or under 1C. The connector is MX1.25 2-pin: check the polarity of any cell from elsewhere.
+- **microSD** runs in 1-bit mode (the card's D3 is on the IO expander).
+- **No wake on motion** (the IMU's interrupt pin isn't known to reach the ESP32), and no LED.
+
+Not checked on hardware yet: which way round the picture is (*Settings > Flip* turns it), the tilt
+direction, the V2 panel's 16-column offset (`AMO_V2_XGAP`), and whether touch lands where the picture
+is (`TP_MIRROR_X/Y`).
+
 ## Controls
 
 The screen is used sideways (320 x 172). Two icon bars frame the scene.
