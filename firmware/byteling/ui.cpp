@@ -137,28 +137,34 @@ void drawItem(int f, int x, int y, bool flip = false, SpriteMode m = SPR_NORMAL,
 // Where the pet's drawn pixels are on screen (idle frame, so it doesn't jitter between poses).
 // Small creatures don't fill their frame, so status icons and food go by this, not the frame.
 struct Box { int l, t, r; };
-Box petBox(int cx) {
-  const Sheet& s = sheetGet(petSpecies(*P).sheet);
-  int k = sheetScale(s, 96), size = s.w * k;
-  int x0, y0, x1, y1;
-  if (!sheetContent(s, creatureFrame(s, F_IDLE_A), x0, y0, x1, y1)) return {cx - size / 2, GROUND_Y - size, cx + size / 2};
-  int left = cx - size / 2, top = GROUND_Y - size;
-  return {left + x0 * k, top + y0 * k, left + (x1 + 1) * k};
+// A creature's drawn size: about 96 px (whole steps of its sheet), a quarter more on the tall
+// layout (2.5x for the 48-px sheets, drawn with nearest-neighbour stretching).
+int creatureSize(const Sheet& s) {
+  int base = s.w * sheetScale(s, 96);
+  return UI_TALL ? base * 5 / 4 : base;
 }
 
-int petSize() {
+Box petBox(int cx) {
   const Sheet& s = sheetGet(petSpecies(*P).sheet);
-  return s.w * sheetScale(s, 96);
+  int size = creatureSize(s);
+  int x0, y0, x1, y1;
+  if (!s.w || !sheetContent(s, creatureFrame(s, F_IDLE_A), x0, y0, x1, y1)) return {cx - size / 2, GROUND_Y - size, cx + size / 2};
+  int left = cx - size / 2, top = GROUND_Y - size;
+  return {left + x0 * size / s.w, top + y0 * size / s.w, left + (x1 + 1) * size / s.w};
 }
+
+int petSize() { return creatureSize(sheetGet(petSpecies(*P).sheet)); }
 
 // Draws a creature with its feet (or shadow) on the ground at centre x.
 void drawCreature(int species, int cx, int pose, bool flipRight, SpriteMode m = SPR_NORMAL, int dy = 0) {
   const Species& sp = SPECIES[species];
   const Sheet& s = sheetGet(sp.sheet);
-  int k = sheetScale(s, 96), size = s.w * k;
+  int size = creatureSize(s);
   int lift = sp.floats ? 6 + (int)(3 * sinT(0.6f)) : 0;
   if (m == SPR_NORMAL && species != SP_EGG) ellipseBlend(cx, GROUND_Y + 1, size / 3 - lift, 4, hex(0x05030c), 120);
-  sprite(s, creatureFrame(s, pose), cx - size / 2, GROUND_Y - size - lift + dy, k, flipRight, m);
+  if (!s.w) return;
+  if (size % s.w == 0) sprite(s, creatureFrame(s, pose), cx - size / 2, GROUND_Y - size - lift + dy, size / s.w, flipRight, m);
+  else spriteSized(s, creatureFrame(s, pose), cx - size / 2, GROUND_Y - size - lift + dy, size, size * s.h / s.w, flipRight, m);
 }
 
 void panel(int x, int y, int w, int h) {

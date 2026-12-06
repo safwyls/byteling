@@ -65,7 +65,8 @@ What's different on this board:
   on above). The layout is scaled up for it: the icon bars are 1.5x the size (36-px icons in
   40-row bars, kept `UI_INSET` in from the rounded corners), FEED, TRAIN, BATTLE, a nearby Byteling's menu and START OVER? show their choices
   side by side as big icon tiles (tilt to move, or tap one to pick it), the touch menu wheel uses
-  bigger rows and text, and the BACK button, page dots, hints and FIGHT/NO buttons are larger. Both hardware versions work: V1 (SH8601 + FT3168) and
+  bigger rows and text, the BACK button, page dots, hints and FIGHT/NO buttons are larger, and the
+  creatures are drawn a quarter bigger (120 px instead of 96). Both hardware versions work: V1 (SH8601 + FT3168) and
   V2 (CO5300 + CST816, shipping since May 2026). Which one it is gets detected at boot and printed on
   the serial log. Brightness is the panel's own register, since an AMOLED has no backlight.
 - **Touch** works as on the C6 board.
