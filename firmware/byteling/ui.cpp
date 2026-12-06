@@ -38,7 +38,7 @@ uint32_t nextWander = 0, shakeCool = 0;
 // menu
 MenuId menuId;
 const char* menuTitle = "";
-constexpr int MENU_MAX = 20;
+constexpr int MENU_MAX = 21;
 char menuItems[MENU_MAX][24];
 int menuCount = 0, menuSel = 0, menuTop = 0;
 uint32_t peerUid = 0;
@@ -594,7 +594,7 @@ uint8_t nextDifficulty(uint8_t d) {
 // Settings rows, by what they do (the list changes with the board).
 enum SetId : uint8_t {
   SET_BATTERY, SET_CLOCK, SET_WIFI, SET_SPEED, SET_SLEEP, SET_BRIGHT, SET_FLIP, SET_WEATHER, SET_TEMP,
-  SET_LEVEL, SET_MORTAL, SET_BOOT, SET_TILT, SET_NEWEGG, SET_HISTORY, SET_CARD, SET_ABOUT, SET_SOUND, SET_MUSIC
+  SET_LEVEL, SET_MORTAL, SET_BOOT, SET_TILT, SET_NEWEGG, SET_HISTORY, SET_CARD, SET_ABOUT, SET_SOUND, SET_MUSIC, SET_TEST_LED
 };
 uint8_t setIds[MENU_MAX];
 void addSet(SetId id, const char* s) {
@@ -632,6 +632,7 @@ void buildSettings() {
     addSet(SET_SOUND, SL[gSettings.sound > 2 ? 2 : gSettings.sound]);
     addSet(SET_MUSIC, gSettings.music ? "MUSIC ON" : "MUSIC OFF");
   }
+  if (hostHasLed()) addSet(SET_TEST_LED, "TEST LED");
   addSet(SET_FLIP, "FLIP SCREEN");
   snprintf(b, sizeof b, "WEATHER FX %s", gSettings.weatherFx ? "ON" : "OFF");
   addSet(SET_WEATHER, b);
@@ -885,6 +886,7 @@ void menuSelect() {
           hostSound(SND_HAPPY);   // a sample at the new level
           break;
         case SET_MUSIC: gSettings.music ^= 1; hostSound(SND_SELECT); break;
+        case SET_TEST_LED: hostLedFlash(5); return;   // 5 flashes, 150 ms on and off
         case SET_WEATHER: gSettings.weatherFx ^= 1; break;
         case SET_TEMP: gSettings.tempF ^= 1; break;
         case SET_LEVEL: gSettings.difficulty = nextDifficulty(gSettings.difficulty); break;

@@ -102,7 +102,8 @@ What's different on this board:
   light: it blips every 1.5 s while the pet calls, three blinks on each 2-minute check while it
   sleeps, and flashes when the app asks. Put a series resistor in (100-330 ohms for a blue LED);
   the pin's drive is kept at its weakest in case there isn't one. Remove `PIN_STATUS_LED` from
-  `config.h` if you have no LED there.
+  `config.h` if you have no LED there. To check it: *Settings > Test LED* flashes it five times
+  (so does `curl -d 'led 5' http://byteling.local/api/cmd` over Wi-Fi).
 
 Not checked on hardware yet: which way round the picture is (*Settings > Flip* turns it), the tilt
 direction, the V2 panel's 16-column offset (`AMO_V2_XGAP`), and whether touch lands where the picture
