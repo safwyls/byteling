@@ -97,7 +97,12 @@ What's different on this board:
   Sound and Music rows stay hidden. The amplifier is only switched on while something plays.
   Sources, licences and the conversion are in `sounds/SOURCES.md`.
 - **microSD** runs in 1-bit mode (the card's D3 is on the IO expander).
-- **No wake on motion** (the IMU's interrupt pin isn't known to reach the ESP32), and no LED.
+- **No wake on motion** (the IMU's interrupt pin isn't known to reach the ESP32).
+- **LED (optional add-on).** The board has none, but an LED from GPIO17 to GND works as the call
+  light: it blips every 1.5 s while the pet calls, three blinks on each 2-minute check while it
+  sleeps, and flashes when the app asks. Put a series resistor in (100-330 ohms for a blue LED);
+  the pin's drive is kept at its weakest in case there isn't one. Remove `PIN_STATUS_LED` from
+  `config.h` if you have no LED there.
 
 Not checked on hardware yet: which way round the picture is (*Settings > Flip* turns it), the tilt
 direction, the V2 panel's 16-column offset (`AMO_V2_XGAP`), and whether touch lands where the picture

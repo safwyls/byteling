@@ -139,6 +139,9 @@
 #define PIN_I2S_WS     45
 #define PIN_I2S_DO     8
 #define PIN_SPK_EN     46          // amplifier enable, high = on (low whenever nothing plays)
+// Added LED: GPIO17 (header) to GND. It blips while the pet calls (also from sleep, every 2 min)
+// and flashes when the app asks. Drive is kept at its weakest; a series resistor is still wise.
+#define PIN_STATUS_LED 17
 
 #define PIN_BOOT       0           // BOOT button, active low; wakes it from deep sleep
 // The PWR button goes to the AXP2101: a short press turns the screen on/off, a long press

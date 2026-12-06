@@ -492,8 +492,15 @@ void timerWake() {
   Serial.printf("byteling: battery back to %.2f V, starting up\n", v);
   return;
 #else
-  // No LED to blink: a new call wakes the whole thing up (setup carries on and the screen comes
-  // on with the pet calling). The motion interrupt is still armed from going to sleep.
+#ifdef PIN_STATUS_LED
+  // The AMOLED-1.8's added LED: blink on each check while it calls (every 2 min), on top of the
+  // wake-up below for a new call.
+  if (calling) {
+    for (int i = 0; i < 3; i++) { setLed(40, 0, 0); delay(120); setLed(0, 0, 0); delay(160); }
+  }
+#endif
+  // A new call wakes the whole thing up (setup carries on and the screen comes on with the pet
+  // calling). The motion interrupt is still armed from going to sleep.
   if (calling && !gRtc.called) { gRtc.called = 1; return; }
   if (!calling) gRtc.called = 0;
   gImuOk = gRtc.wom;   // still armed from going to sleep: keep using it
