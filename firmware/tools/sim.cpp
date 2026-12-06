@@ -569,7 +569,7 @@ int main(int argc, char** argv) {
       if (w > 120) w = 120;
       return (gfx::W - (n * w + (n - 1) * 8)) / 2 + i * (w + 8) + w / 2;
     };
-    const int TILE_Y = SCENE_Y0 + 4 + 8 + 56;
+    const int TILE_Y = SCENE_Y0 + 4 + 8 + 40;
     (void)tileX; (void)TILE_Y;
     home();
     int speciesBefore = pet.species, hungerBefore = pet.hunger;

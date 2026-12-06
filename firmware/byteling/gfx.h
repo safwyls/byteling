@@ -44,4 +44,7 @@ enum SpriteMode : uint8_t { SPR_NORMAL, SPR_WHITE, SPR_DARK, SPR_TINT };
 // scale x scale block. flip mirrors it horizontally.
 void sprite(const Sheet& s, int frame, int x, int y, int scale, bool flip = false, SpriteMode mode = SPR_NORMAL,
             uint16_t tint = 0);
+// The same, stretched to dw x dh (nearest neighbour), for sizes between whole steps.
+void spriteSized(const Sheet& s, int frame, int x, int y, int dw, int dh, bool flip = false,
+                 SpriteMode mode = SPR_NORMAL, uint16_t tint = 0);
 }  // namespace gfx

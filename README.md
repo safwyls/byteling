@@ -62,8 +62,8 @@ What's different on this board:
 - **Screen.** The 368x448 AMOLED runs sideways and the whole of it is used: on this board the game
   frame is 320x263 instead of 320x172, scaled 1.4x to 448x368. The extra rows go to the scene (a
   taller sky above the same ground; painted backgrounds sit at the bottom and their sky is carried
-  on above). The layout is scaled up for it: the icon bars are twice the size (48-px icons in
-  52-row bars), FEED, TRAIN, BATTLE, a nearby Byteling's menu and START OVER? show their choices
+  on above). The layout is scaled up for it: the icon bars are 1.5x the size (36-px icons in
+  40-row bars, kept `UI_INSET` in from the rounded corners), FEED, TRAIN, BATTLE, a nearby Byteling's menu and START OVER? show their choices
   side by side as big icon tiles (tilt to move, or tap one to pick it), the touch menu wheel uses
   bigger rows and text, and the BACK button, page dots, hints and FIGHT/NO buttons are larger. Both hardware versions work: V1 (SH8601 + FT3168) and
   V2 (CO5300 + CST816, shipping since May 2026). Which one it is gets detected at boot and printed on

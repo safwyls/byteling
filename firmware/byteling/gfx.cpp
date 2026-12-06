@@ -122,4 +122,25 @@ void sprite(const Sheet& s, int frame, int x, int y, int scale, bool flip, Sprit
     }
   }
 }
+void spriteSized(const Sheet& s, int frame, int x, int y, int dw, int dh, bool flip, SpriteMode mode, uint16_t tint) {
+  if (!s.px || frame < 0 || frame >= s.n || dw <= 0 || dh <= 0) return;
+  const uint16_t* src = s.px + (size_t)frame * s.w * s.h;
+  const uint16_t white = rgb(255, 255, 255), dark = hex(0x0a0614);
+  for (int dy = 0; dy < dh; dy++) {
+    int py = y + dy;
+    if (py < 0 || py >= H) continue;
+    const uint16_t* row = src + (dy * s.h / dh) * s.w;
+    for (int dx = 0; dx < dw; dx++) {
+      int px = x + dx;
+      if (px < 0 || px >= W) continue;
+      int sx = dx * s.w / dw;
+      uint16_t c = row[flip ? s.w - 1 - sx : sx];
+      if (c == SPR_KEY) continue;
+      if (mode == SPR_WHITE) c = white;
+      else if (mode == SPR_DARK) c = dark;
+      else if (mode == SPR_TINT) c = blend(c, tint, 140);
+      fb[py * W + px] = c;
+    }
+  }
+}
 }  // namespace gfx

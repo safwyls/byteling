@@ -106,8 +106,9 @@ struct Touch {
 } tc;
 uint32_t pokeCool = 0;
 constexpr int WHEEL_ROW = UI_TALL ? 44 : 36, DRAG_STEP = UI_TALL ? 32 : 26;
-constexpr int BAR_ICON = UI_TALL ? 48 : 24;     // icons in the top and bottom bars
-constexpr int BACK_W = UI_TALL ? 150 : 100;     // the touch BACK button
+constexpr int BAR_ICON = UI_TALL ? 36 : 24;     // icons in the top and bottom bars
+constexpr int BACK_W = UI_TALL ? 130 : 100;     // the touch BACK button
+constexpr int BACK_X = 2 + UI_INSET, BACK_Y = UI_TALL ? 3 : 2;
 // Rows shown above and below the touch wheel's middle row: 1 on the 172-row boards, more when the
 // scene is taller.
 constexpr int WHEEL_SIDE = ((SCENE_Y1 - SCENE_Y0 - 4) / 2 - 18) / WHEEL_ROW;
@@ -121,6 +122,10 @@ const Sheet& items() { return sheetGet("items"); }
 void drawIcon(int f, int cx, int y, SpriteMode m = SPR_NORMAL, int px = 24) {
   const Sheet& s = icons();
   int k = sheetScale(s, px);
+  if (s.w && k * s.w != px && px > s.w) {   // between whole steps (the tall bars' 1.5x)
+    spriteSized(s, f, cx - px / 2, y, px, px * s.h / s.w, false, m);
+    return;
+  }
   sprite(s, f, cx - s.w * k / 2, y, k, false, m);
 }
 
@@ -211,13 +216,13 @@ void tileLabel(int i, char* out, size_t n, char* badge, size_t bn) {
 }
 
 // Where the tiles go: a panel at the top of the scene (the title is in the top bar on touch boards).
-constexpr int TILE_H = 112;
+constexpr int TILE_H = 92, TILE_ART = 48;
 int tilePanelY() { return SCENE_Y0 + 4; }
 int tileTop() { return tilePanelY() + (touchUi ? 8 : 26); }
 void tileRect(int i, int& x, int& w) {
   int n = menuCount < 1 ? 1 : menuCount;
   w = (W - 24 - (n - 1) * 8) / n;
-  if (w > 120) w = 120;
+  if (w > 104) w = 104;
   int total = n * w + (n - 1) * 8;
   x = (W - total) / 2 + i * (w + 8);
 }
@@ -237,10 +242,10 @@ void drawTileArt(const Tile& t, int cx, int cy, SpriteMode m) {
   if (t.src == TS_ICON) sh = &icons();
   else if (t.src == TS_ITEM) sh = &items();
   else if (t.src == TS_EGG) { sh = &sheetGet(SPECIES[SP_EGG].sheet); f = creatureFrame(*sh, F_IDLE_A); }
-  if (!sh || !sh->px) return;
-  int k = sh->w ? 64 / sh->w : 1;
-  if (k < 1) k = 1;
-  sprite(*sh, f, cx - sh->w * k / 2, cy - sh->h * k / 2, k, false, m);
+  if (!sh || !sh->px || !sh->w) return;
+  int dh = TILE_ART * sh->h / sh->w;
+  if (TILE_ART % sh->w == 0) sprite(*sh, f, cx - TILE_ART / 2, cy - dh / 2, TILE_ART / sh->w, false, m);
+  else spriteSized(*sh, f, cx - TILE_ART / 2, cy - dh / 2, TILE_ART, dh, false, m);
 }
 
 void drawMenuTiles() {
@@ -255,19 +260,19 @@ void drawMenuTiles() {
     rectBlend(tx, ty, tw, TILE_H, sel || held ? C_ACC : C_PANEL, held ? 130 : sel ? 60 : 160);
     frame(tx, ty, tw, TILE_H, sel || held ? C_ACC : blend(C_PANEL, C_EDGE, 110));
     int bob = sel && ((now / 300) & 1) ? 1 : 0;
-    drawTileArt(tileFor(i), tx + tw / 2, ty + 40 - bob, SPR_NORMAL);
+    drawTileArt(tileFor(i), tx + tw / 2, ty + 32 - bob, SPR_NORMAL);
     char lb[24], badge[8];
     tileLabel(i, lb, sizeof lb, badge, sizeof badge);
     uint16_t lc = sel || held ? C_TEXT : C_DIM;
     char* sp = strchr(lb, ' ');
     if (textWidth(lb, 2) <= tw - 6) {
-      textCentered(tx + tw / 2, ty + 88, lb, lc, 2);
+      textCentered(tx + tw / 2, ty + 68, lb, lc, 2);
     } else if (sp && textWidth(sp + 1, 2) <= tw - 6) {   // two lines: "GIFT" over "TREAT"
       *sp = 0;
-      textCentered(tx + tw / 2, ty + 78, lb, lc, 2);
-      textCentered(tx + tw / 2, ty + 94, sp + 1, lc, 2);
+      textCentered(tx + tw / 2, ty + 60, lb, lc, 2);
+      textCentered(tx + tw / 2, ty + 75, sp + 1, lc, 2);
     } else {
-      textCentered(tx + tw / 2, ty + 92, lb, lc, 1);
+      textCentered(tx + tw / 2, ty + 72, lb, lc, 1);
     }
     if (badge[0]) {   // a count, on a dark tab so the icon doesn't swallow it
       int bw = textWidth(badge, 2) + 6, bx = tx + tw - 3 - bw;
@@ -278,14 +283,16 @@ void drawMenuTiles() {
 }
 
 // ---- bars ---------------------------------------------------------------------
-const int SLOT_X[5] = {32, 96, 160, 224, 288};
+// Five slots across the bar, kept UI_INSET in from each end ({32, 96, 160, 224, 288} without it).
+constexpr int slotX(int i) { return UI_INSET + (W - 2 * UI_INSET) * (2 * i + 1) / 10; }
+const int SLOT_X[5] = {slotX(0), slotX(1), slotX(2), slotX(3), slotX(4)};
 const int TOP_ICONS[5] = {I_STATUS, I_FEED, I_TRAIN, I_BATTLE, I_LINK};
 const int BOT_ICONS[4] = {I_CLEAN, I_LIGHTS, I_MEDIC, I_SETTINGS};
 
 // Which home-bar slot a touch at (x, y) means: the bars, plus a little of the scene next to them
 // (the bars are only 3 mm tall). -1 if none; the call light isn't a button.
 int barSlotAt(int x, int y) {
-  int col = x / 64;
+  int col = (x - UI_INSET) * 5 / (W - 2 * UI_INSET);
   if (col < 0) col = 0;
   if (col > 4) col = 4;
   if (y < SCENE_Y0 + 8) return col;
@@ -298,7 +305,7 @@ bool backScreen() {
   return touchUi && (scr == S_STATUS || scr == S_MENU || scr == S_INFO || scr == S_LINK || scr == S_CHARGE || scr == S_SHAKE ||
                      scr == S_HISTORY);
 }
-bool onBack(int x, int y) { return y < SCENE_Y0 + 8 && x < BACK_W + 20; }
+bool onBack(int x, int y) { return y < SCENE_Y0 + 8 && x < BACK_X + BACK_W + 18; }
 
 constexpr int STATUS_PAGES = 5;
 const char* const STATUS_NAMES[STATUS_PAGES] = {"PROFILE", "CARE", "POWER", "RECORD", "GROWTH"};
@@ -308,9 +315,10 @@ void drawTouchBars() {
   rect(0, SCENE_Y1, W, H - SCENE_Y1, C_BAR);
   hline(0, SCENE_Y0 - 1, W, blend(C_BAR, C_EDGE, 110));
   hline(0, SCENE_Y1, W, blend(C_BAR, C_EDGE, 110));
-  if (tc.down && onBack(tc.cx, tc.cy)) rectBlend(2, 2, BACK_W, SCENE_Y0 - 5, C_EDGE, 80);
-  frame(2, 2, BACK_W, SCENE_Y0 - 5, blend(C_BAR, C_EDGE, 160));
-  if (UI_TALL) textCentered(2 + BACK_W / 2, (SCENE_Y0 - 22) / 2, "< BACK", C_ACC, 3);
+  int backH = SCENE_Y0 - 3 - BACK_Y;
+  if (tc.down && onBack(tc.cx, tc.cy)) rectBlend(BACK_X, BACK_Y, BACK_W, backH, C_EDGE, 80);
+  frame(BACK_X, BACK_Y, BACK_W, backH, blend(C_BAR, C_EDGE, 160));
+  if (UI_TALL) textCentered(BACK_X + BACK_W / 2, BACK_Y + (backH - 21) / 2, "< BACK", C_ACC, 3);
   else text(14, 7, "< BACK", C_ACC);
   const char* title = "";
   const char* hint = "";
@@ -335,8 +343,9 @@ void drawTouchBars() {
     default: break;
   }
   if (UI_TALL) {
-    int ts = textWidth(title, 3) <= W - BACK_W - 16 ? 3 : 2;
-    textShadow(W - 10 - textWidth(title, ts), (SCENE_Y0 - 7 * ts) / 2, title, C_GOLD, ts);
+    int room = W - (BACK_X + BACK_W) - 10 - UI_INSET;
+    int ts = textWidth(title, 3) <= room ? 3 : 2;
+    textShadow(W - 8 - UI_INSET - textWidth(title, ts), (SCENE_Y0 - 7 * ts) / 2, title, C_GOLD, ts);
   } else {
     textShadow(W - 10 - textWidth(title), 7, title, C_GOLD);
   }
@@ -1417,7 +1426,7 @@ void drawPrompt() {
     panel(16, SCENE_Y0 + 4, W - 32, SCENE_Y1 - SCENE_Y0 - 8);
     textCentered(W / 2, SCENE_Y0 + 12, "CHALLENGE FROM", C_TEXT);
     textCentered(W / 2, SCENE_Y0 + 32, prompter.f.name, C_GOLD);
-    constexpr int bh = UI_TALL ? 80 : 50;   // the tall layout: bigger targets
+    constexpr int bh = UI_TALL ? 64 : 50;   // the tall layout: bigger targets
     touchButton(26, SCENE_Y0 + 56, 128, bh, "FIGHT", C_GOOD);
     touchButton(166, SCENE_Y0 + 56, 128, bh, "NO", C_WARN);
     return;
