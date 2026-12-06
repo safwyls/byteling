@@ -1,0 +1,27 @@
+{
+  "buildFiles": [
+    "/home/claude/byteling/android/app/src/main/cpp/CMakeLists.txt"
+  ],
+  "cleanCommandsComponents": [
+    [
+      "/home/claude/android-sdk/cmake/3.31.6/bin/ninja",
+      "-C",
+      "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/arm64-v8a",
+      "clean"
+    ]
+  ],
+  "buildTargetsCommandComponents": [
+    "/home/claude/android-sdk/cmake/3.31.6/bin/ninja",
+    "-C",
+    "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/arm64-v8a",
+    "{LIST_OF_TARGETS_TO_BUILD}"
+  ],
+  "libraries": {
+    "byteling::@6890427a1f51a3e7e1df": {
+      "artifactName": "byteling",
+      "abi": "arm64-v8a",
+      "output": "/home/claude/byteling/android/app/build/intermediates/cxx/RelWithDebInfo/2vv95y5y/obj/arm64-v8a/libbyteling.so",
+      "runtimeFiles": []
+    }
+  }
+}

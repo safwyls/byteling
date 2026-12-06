@@ -1,0 +1,74 @@
+[
+{
+  "directory": "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/armeabi-v7a",
+  "command": "/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dbyteling_EXPORTS -I/home/claude/byteling/android/app/src/main/cpp/../../../../../firmware/byteling -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -O2 -Wall -Wno-format-truncation -Wno-unused-function -o CMakeFiles/byteling.dir/host_android.cpp.o -c /home/claude/byteling/android/app/src/main/cpp/host_android.cpp",
+  "file": "/home/claude/byteling/android/app/src/main/cpp/host_android.cpp",
+  "output": "CMakeFiles/byteling.dir/host_android.cpp.o"
+},
+{
+  "directory": "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/armeabi-v7a",
+  "command": "/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dbyteling_EXPORTS -I/home/claude/byteling/android/app/src/main/cpp/../../../../../firmware/byteling -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -O2 -Wall -Wno-format-truncation -Wno-unused-function -o CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/pet.cpp.o -c /home/claude/byteling/firmware/byteling/pet.cpp",
+  "file": "/home/claude/byteling/firmware/byteling/pet.cpp",
+  "output": "CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/pet.cpp.o"
+},
+{
+  "directory": "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/armeabi-v7a",
+  "command": "/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dbyteling_EXPORTS -I/home/claude/byteling/android/app/src/main/cpp/../../../../../firmware/byteling -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -O2 -Wall -Wno-format-truncation -Wno-unused-function -o CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/history.cpp.o -c /home/claude/byteling/firmware/byteling/history.cpp",
+  "file": "/home/claude/byteling/firmware/byteling/history.cpp",
+  "output": "CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/history.cpp.o"
+},
+{
+  "directory": "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/armeabi-v7a",
+  "command": "/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dbyteling_EXPORTS -I/home/claude/byteling/android/app/src/main/cpp/../../../../../firmware/byteling -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -O2 -Wall -Wno-format-truncation -Wno-unused-function -o CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/species.cpp.o -c /home/claude/byteling/firmware/byteling/species.cpp",
+  "file": "/home/claude/byteling/firmware/byteling/species.cpp",
+  "output": "CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/species.cpp.o"
+},
+{
+  "directory": "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/armeabi-v7a",
+  "command": "/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dbyteling_EXPORTS -I/home/claude/byteling/android/app/src/main/cpp/../../../../../firmware/byteling -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -O2 -Wall -Wno-format-truncation -Wno-unused-function -o CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/battle.cpp.o -c /home/claude/byteling/firmware/byteling/battle.cpp",
+  "file": "/home/claude/byteling/firmware/byteling/battle.cpp",
+  "output": "CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/battle.cpp.o"
+},
+{
+  "directory": "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/armeabi-v7a",
+  "command": "/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dbyteling_EXPORTS -I/home/claude/byteling/android/app/src/main/cpp/../../../../../firmware/byteling -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -O2 -Wall -Wno-format-truncation -Wno-unused-function -o CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/gfx.cpp.o -c /home/claude/byteling/firmware/byteling/gfx.cpp",
+  "file": "/home/claude/byteling/firmware/byteling/gfx.cpp",
+  "output": "CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/gfx.cpp.o"
+},
+{
+  "directory": "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/armeabi-v7a",
+  "command": "/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dbyteling_EXPORTS -I/home/claude/byteling/android/app/src/main/cpp/../../../../../firmware/byteling -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -O2 -Wall -Wno-format-truncation -Wno-unused-function -o CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/sprites.cpp.o -c /home/claude/byteling/firmware/byteling/sprites.cpp",
+  "file": "/home/claude/byteling/firmware/byteling/sprites.cpp",
+  "output": "CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/sprites.cpp.o"
+},
+{
+  "directory": "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/armeabi-v7a",
+  "command": "/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dbyteling_EXPORTS -I/home/claude/byteling/android/app/src/main/cpp/../../../../../firmware/byteling -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -O2 -Wall -Wno-format-truncation -Wno-unused-function -o CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/scene.cpp.o -c /home/claude/byteling/firmware/byteling/scene.cpp",
+  "file": "/home/claude/byteling/firmware/byteling/scene.cpp",
+  "output": "CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/scene.cpp.o"
+},
+{
+  "directory": "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/armeabi-v7a",
+  "command": "/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dbyteling_EXPORTS -I/home/claude/byteling/android/app/src/main/cpp/../../../../../firmware/byteling -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -O2 -Wall -Wno-format-truncation -Wno-unused-function -o CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/ui.cpp.o -c /home/claude/byteling/firmware/byteling/ui.cpp",
+  "file": "/home/claude/byteling/firmware/byteling/ui.cpp",
+  "output": "CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/ui.cpp.o"
+},
+{
+  "directory": "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/armeabi-v7a",
+  "command": "/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dbyteling_EXPORTS -I/home/claude/byteling/android/app/src/main/cpp/../../../../../firmware/byteling -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -O2 -Wall -Wno-format-truncation -Wno-unused-function -o CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/settings.cpp.o -c /home/claude/byteling/firmware/byteling/settings.cpp",
+  "file": "/home/claude/byteling/firmware/byteling/settings.cpp",
+  "output": "CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/settings.cpp.o"
+},
+{
+  "directory": "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/armeabi-v7a",
+  "command": "/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dbyteling_EXPORTS -I/home/claude/byteling/android/app/src/main/cpp/../../../../../firmware/byteling -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -O2 -Wall -Wno-format-truncation -Wno-unused-function -o CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/api.cpp.o -c /home/claude/byteling/firmware/byteling/api.cpp",
+  "file": "/home/claude/byteling/firmware/byteling/api.cpp",
+  "output": "CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/api.cpp.o"
+},
+{
+  "directory": "/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/armeabi-v7a",
+  "command": "/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/bin/clang++ --target=armv7-none-linux-androideabi26 --sysroot=/home/claude/android-sdk/ndk/29.0.14206865/toolchains/llvm/prebuilt/linux-x86_64/sysroot -Dbyteling_EXPORTS -I/home/claude/byteling/android/app/src/main/cpp/../../../../../firmware/byteling -g -DANDROID -fdata-sections -ffunction-sections -funwind-tables -fstack-protector-strong -no-canonical-prefixes -D_FORTIFY_SOURCE=2 -march=armv7-a -mthumb -Wformat -Werror=format-security   -O2 -g -DNDEBUG -fPIC -O2 -Wall -Wno-format-truncation -Wno-unused-function -o CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/sprite_data.cpp.o -c /home/claude/byteling/firmware/byteling/sprite_data.cpp",
+  "file": "/home/claude/byteling/firmware/byteling/sprite_data.cpp",
+  "output": "CMakeFiles/byteling.dir/home/claude/byteling/firmware/byteling/sprite_data.cpp.o"
+}
+]

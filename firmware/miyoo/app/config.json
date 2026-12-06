@@ -1,0 +1,6 @@
+{
+	"label": "Byteling",
+	"icon": "/mnt/SDCARD/App/Byteling/icon.png",
+	"launch": "launch.sh",
+	"description": "Your virtual pet"
+}

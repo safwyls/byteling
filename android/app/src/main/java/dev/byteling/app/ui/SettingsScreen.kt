@@ -1,0 +1,166 @@
+package dev.byteling.app.ui
+
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.provider.Settings
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import dev.byteling.app.AppViewModel
+import dev.byteling.app.Sprites
+
+@Composable
+fun SettingsScreen(vm: AppViewModel, onSay: (String) -> Unit) {
+    val ctx = LocalContext.current
+    val tilt by vm.tilt.collectAsState()
+    val shake by vm.shake.collectAsState()
+    val haptics by vm.haptics.collectAsState()
+    val notify by vm.notify.collectAsState()
+    val pet by vm.petSettings.collectAsState()
+    LaunchedEffect(Unit) { vm.loadPetSettings() }
+    var newEgg by remember { mutableStateOf(false) }
+
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
+        Card("Controls") {
+            ToggleRow("Tilt the phone to move the cursor", tilt) { vm.setPref("tilt", it) }
+            ToggleRow("Shake the phone to clean and train", shake) { vm.setPref("shake", it) }
+            ToggleRow("Vibrate on button presses", haptics) { vm.setPref("haptics", it) }
+            ToggleRow("Notify me when it calls", notify) { vm.setPref("notify", it) }
+            Text("While the app is closed, the pet is checked every 15 minutes (Android's shortest interval).",
+                color = Pal.dim, fontSize = 12.sp)
+        }
+        HandheldCard()
+        Card("Your phone's Byteling") {
+            val s = pet
+            if (s != null) SettingsEditor(s, onSet = { k, v -> vm.petSet(k, v) }, boardOnly = false)
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(onClick = { newEgg = true }) { Text("New egg", color = Pal.warn) }
+        }
+        SpritesCard(onSay)
+        Card("About") {
+            val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "" }
+            Text("Byteling $ver. The pet on your phone runs the board's own game code, so pets move between them unchanged.",
+                color = Pal.dim, fontSize = 13.sp)
+        }
+        Spacer(Modifier.height(24.dp))
+    }
+    if (newEgg) AlertDialog(
+        onDismissRequest = { newEgg = false },
+        title = { Text("Start over?") },
+        text = { Text("Your phone's current Byteling is gone for good.") },
+        confirmButton = { TextButton(onClick = { newEgg = false; vm.petNewEgg() }) { Text("New egg") } },
+        dismissButton = { TextButton(onClick = { newEgg = false }) { Text("Cancel") } },
+    )
+}
+
+/** For a handheld with buttons (RG Rotate and the like): start in the pet instead of a launcher. */
+@Composable
+private fun HandheldCard() {
+    val ctx = LocalContext.current
+    val pm = ctx.packageManager
+    val alias = remember { ComponentName(ctx, "dev.byteling.app.HomeAlias") }
+    var home by remember {
+        mutableStateOf(pm.getComponentEnabledSetting(alias) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED)
+    }
+    Card("Handheld") {
+        Text("Gamepad: ✚ moves, A selects (hold 1 s on the grave for a new egg), B goes back, X shakes, " +
+            "L1/R1 switch tabs.", color = Pal.dim, fontSize = 12.sp)
+        ToggleRow("Offer Byteling as the home screen", home) {
+            pm.setComponentEnabledSetting(alias,
+                if (it) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP)
+            home = it
+        }
+        Text(if (home) "Press Home and choose Byteling, Always. To go back, turn this off and pick your old launcher."
+            else "For a device that's mainly a pet: it starts in Byteling and Home returns to it.",
+            color = Pal.dim, fontSize = 12.sp)
+        if (home) OutlinedButton(onClick = {
+            ctx.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }) { Text("Android settings") }
+    }
+}
+
+@Composable
+private fun SpritesCard(onSay: (String) -> Unit) {
+    val ctx = LocalContext.current
+    var target by remember { mutableStateOf<String?>(null) }
+    val refresh = remember { mutableIntStateOf(0) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        val name = target ?: return@rememberLauncherForActivityResult
+        if (uri != null) {
+            val err = Sprites.import(ctx, name, uri)
+            onSay(err ?: "Using your art for $name")
+            refresh.intValue++
+        }
+    }
+    var exporting by remember { mutableStateOf<String?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("image/png")) { uri: Uri? ->
+        val name = exporting ?: return@rememberLauncherForActivityResult
+        if (uri != null) {
+            val bmp = Sprites.exportPng(name)
+            val ok = bmp != null && runCatching {
+                ctx.contentResolver.openOutputStream(uri)?.use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) } == true
+            }.getOrDefault(false)
+            onSay(if (ok) "Saved $name.png" else "Couldn't save")
+        }
+    }
+    Card("Your own sprites") {
+        Text(
+            "Replace any art on the phone with a PNG sheet: frames side by side, all square (frame size = image " +
+                "height). Creatures: up to 8 frames facing left (idle A, idle B, happy, refuse, eat A, eat B, sleep, " +
+                "attack), 16-96 px. Icons and items keep their frame order, at full or half size. Scenes are one " +
+                "160×58 picture (or 320×116). Save a sheet as a template to draw over. The same PNGs work on the " +
+                "board's web page.",
+            color = Pal.dim, fontSize = 12.sp,
+        )
+        val spoil = rememberSpoilers()
+        SpoilerToggle(spoil)
+        refresh.intValue
+        for (s in Sprites.SHEETS) {
+            val custom = Sprites.isCustom(ctx, s.name)
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                key(s.name, refresh.intValue) { SpriteView(s.name, 44, frameOverride = 0) }
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(s.label, color = Pal.text, fontSize = 14.sp)
+                    Text(if (custom) "custom" else "built in", color = if (custom) Pal.good else Pal.dim, fontSize = 11.sp)
+                    FormText(s.name, spoil.value)
+                }
+                TextButton(onClick = { target = s.name; pick.launch("image/png") }) { Text("Import") }
+                TextButton(onClick = { exporting = s.name; save.launch("${s.name}.png") }) { Text("Save") }
+                if (custom) TextButton(onClick = { Sprites.revert(ctx, s.name); refresh.intValue++; onSay("Back to the built-in ${s.label}") }) {
+                    Text("Revert", color = Pal.warn)
+                }
+            }
+        }
+    }
+}

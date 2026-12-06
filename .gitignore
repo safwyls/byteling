@@ -1,0 +1,18 @@
+# build output
+build/
+firmware/build/
+firmware/build_c6/
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/tools/jni-test/out/
+__pycache__/
+*.pyc
+
+# built firmware and apps go on GitHub Releases, not in the history
+release/*.bin
+release/*.apk
+release/*.uf2
+release/*.zip

@@ -1,0 +1,303 @@
+# Byteling
+
+A virtual pet for the Waveshare **ESP32-S3-LCD-1.47B**, in the spirit of the classic battle vpets,
+with full-colour pixel art and the ESP32's radios put to work: device-to-device battles over ESP-NOW,
+a web page on your network, a BLE protocol for a phone app, the real clock and your local weather.
+
+All creatures are original designs: things from the void between stars, not animals.
+
+![screens](docs/screens.png)
+![roster](docs/roster.png)
+
+## Flashing
+
+Built firmware and the app are attached to the [GitHub releases](../../releases), not kept in the
+repository; `firmware/tools/` and `android/` build them. `byteling-merged.bin` is a complete image
+for offset 0x0:
+
+    esptool --chip esp32s3 write-flash 0x0 byteling-merged.bin
+
+The first boot formats the 9 MB sprite partition, which takes a few seconds on a black screen.
+
+To build it yourself: Arduino IDE with esp32 core 3.x, board **ESP32S3 Dev Module**, USB CDC On Boot:
+Enabled, Flash Size 16MB, Partition Scheme **16M Flash (3MB APP/9.9MB FATFS)**, PSRAM **OPI PSRAM**.
+Open `firmware/byteling/byteling.ino`. Or `firmware/tools/build.sh` with arduino-cli. No libraries beyond
+the core are needed.
+
+### Waveshare ESP32-C6-Touch-LCD-1.47
+
+The same source builds for the touch board (picked by the chip at compile time):
+
+    esptool --chip esp32c6 write-flash 0x0 byteling-c6-merged.bin
+
+Build with `firmware/tools/build_c6.sh`, or in the Arduino IDE: board **ESP32C6 Dev Module**, Flash Size
+8MB, Partition Scheme **Custom**, USB CDC On Boot: Enabled, with
+`firmware/boards/esp32c6-touch-lcd-1.47/partitions.csv` copied next to `byteling.ino`.
+
+What's different on this board:
+
+- **Touch.** Tap an icon to open it, tap a menu row to pick it, tap outside a menu (or on the icon bars
+  on any other screen) to go back, and tap anywhere else to do what a BOOT press would. Swipe left or up
+  to step forward, right or down to step back. BOOT and tilt still work as on the S3.
+- **Waking.** The C6 can't wake from deep sleep on BOOT, so it wakes when it's moved (the IMU's
+  motion interrupt), or on RESET. While asleep it still checks on the pet every few minutes; there's no
+  LED, so a new call wakes the whole thing and turns the screen on.
+- **Memory.** There's no PSRAM, so uploaded sprite sheets are drawn straight from flash: each sheet
+  has its own fixed slot in a raw partition, so uploads don't share a free-space pool.
+
+## Controls
+
+The screen is used sideways (320 x 172). Two icon bars frame the scene.
+
+| Input | Does |
+|---|---|
+| Tilt left / right | Move the cursor along the icons (hold the tilt to keep going) |
+| BOOT press | Select. The first press just shows the cursor |
+| BOOT double press | Back, or hide the cursor |
+| Shake | Clean up the mess; also the SHAKE training game |
+| BOOT hold 3 s | Sleep. BOOT wakes it |
+
+Top bar: **status, feed, train, battle, link**. Bottom bar: **clean, lights, medicine, settings**,
+and the call light, which flashes when the pet needs you.
+
+If tilting right moves the cursor left on your board, flip `TILT_SIGN` in `config.h`. *Settings > Flip
+screen* turns the picture and the tilt around together.
+
+## Care
+
+The pet runs on game minutes. It keeps living while the board sleeps or is switched off, and up to
+a week is caught up when it wakes.
+
+- **Hunger and strength:** four hearts each, which drain over time. Meat fills hunger; protein fills
+  strength (and builds battle energy). Feeding a full pet counts as overfeeding.
+- **Calls:** an empty heart, or lights left on at bedtime. Leaving a call unanswered for 15 minutes
+  (lights: 60) is a care mistake.
+- **Mess:** it poops. Eight piles make it sick. Shake the board or use clean.
+- **Sickness and injury:** medicine fixes both. Losing a battle can injure it.
+- **Sleep:** each species has a bedtime. Turn the lights off when it sleeps. Sleep restores energy.
+- **Training:** CHARGE (stop the meter at the top; 2 of 3 hits) or SHAKE (12 shakes in 5 seconds).
+  Trainings raise effort, which adds to battle power.
+- **Death:** only with *Mortal* on. Causes are 12 hours of total neglect, 24 hours sick or injured
+  untreated, 20 injuries in a lifetime, or old age.
+
+The numbers above are for **Normal**. *Settings > Level* (or the web page or app) picks how forgiving
+the rules are. Evolution requirements are the same on every level; what changes is how easily mistakes,
+sickness and death happen:
+
+| | Easy | Normal | Hard |
+|---|---|---|---|
+| Hunger and strength drain | 0.6x | 1x | 1.3x |
+| Time between poops | 1.5x | 1x | 0.8x |
+| Call becomes a mistake after | 45 min (lights 2 h) | 15 min (lights 1 h) | 10 min (lights 30 min) |
+| Piles that make it sick | 8, never at random | 8, or by chance from 4 | 6, or by chance from 4 (twice as likely) |
+| Untreated illness: a mistake every | 12 h | 6 h | 4 h |
+| Dies of neglect after | 2 days | 12 h | 8 h |
+| Dies sick or injured after | 3 days | 24 h | 12 h |
+| Injuries that kill | never | 20 | 15 |
+| Injury after a lost / won battle | 10% / 2% | 25% / 5% | 35% / 8% |
+| Protein overdoses before it's sick | 6 | 4 | 3 |
+
+Old age is the same on every level. Changing the level applies from that moment on.
+
+### Evolution
+
+| Stage | Forms |
+|---|---|
+| Egg → Baby I → Baby II | Egg → **Mote** → **Nebbit** |
+| Child | **Prismite** (3 or fewer care mistakes) or **Glytch** |
+| Adult | **Nebulisk**, **Hexmoth**, **Oculord** or **Mirebloat**, by mistakes, training and overfeeding |
+| Perfect | **Seraphex**, **Voidmantis** or **Abyssmaw**, by battle record (15+ battles and a high enough win rate) |
+| Ultimate | **Empyrean** or **Eclipsar** (20+ battles, 60-70% wins) |
+
+The exact rules are in `firmware/byteling/species.cpp` (`evolveTarget`), along with each form's
+timings.
+
+## Wireless
+
+### WiFi, clock and weather
+*Settings > WiFi* starts an access point called `Byteling-XXXX`. Join it with your phone; the setup
+page opens by itself (or go to 192.168.4.1). Enter your network, and the board connects.
+
+When it's online:
+- The clock comes from NTP.
+- Your location comes from your IP address (or set latitude/longitude on the web page).
+- Weather comes from Open-Meteo every 30 minutes, with no account or key. The scene shows rain,
+  snow, fog, storms and day/night, and the UTC offset comes with it.
+- With *Weather FX* on, heat makes the pet hungrier, cold makes it weaker, and storms do both.
+
+### Web page
+Open `http://byteling.local/`, or the IP shown in *Settings > WiFi*. The page has:
+- Stats, plus remote feeding, cleaning, lights and medicine.
+- The event history.
+- All settings, including the webhook.
+- The sprite manager.
+
+It has no password, so anyone on your network can feed your pet. The WiFi password is never sent back
+to the page.
+
+### Webhook
+Set a URL and the board POSTs its state JSON there every 15 minutes and whenever something happens:
+evolution, a care mistake, sickness, battles, death. A Home Assistant webhook trigger works as-is.
+
+### Link battles and gifts (ESP-NOW)
+Open **link** on two boards. They find each other within a second or two:
+- **Battle:** the other board gets a challenge prompt.
+- **Gift:** send a treat or a pill, one gift every 20 minutes.
+
+Battles are deterministic from a shared seed, so both boards play out the same fight.
+
+The two boards must be on the same WiFi channel. That's automatic when both are offline, or both on
+the same network. A board on a different network's channel won't see the other one.
+
+### Phone app (BLE)
+The board advertises as **Byteling**. The protocol is in `firmware/byteling/ble.h`:
+- Write command lines (`act meat`, `set speed 10`, `state`, …; full list in `api.h`) to one
+  characteristic.
+- Receive newline-terminated JSON notifications on another.
+
+The web page and the webhook use the same commands and JSON.
+
+## Android app
+
+The APK (source in `android/`) is a Byteling on your phone and a hub for the board.
+
+- **Pet:** the board's own game code, compiled into the app with the NDK, so the rules, screens, sprites and
+  evolutions are identical. The emulated 320×172 screen is driven by ◀ ▶ (the board's tilt), ● (BOOT press;
+  hold 1 s on the grave for a new egg) and BACK (double press). Optionally, tilt the phone to move and shake
+  it to clean or for the SHAKE training. Weather and the clock come from the phone. While the app is closed,
+  a background check every 15 minutes keeps the pet living and notifies you when it calls.
+- **Board:** connect over Bluetooth for the board pet's live stats, care buttons, all settings, WiFi setup
+  (no setup network needed), clock/weather sync and its history.
+- **Phone ⇄ board:** battle the board (the fight plays on both screens with the same result), send gifts,
+  and copy a pet either way. The pet record is the same 280 bytes on both, sent in chunks with a CRC check.
+  The game's own LINK screen also lists a connected board.
+- **Sprites:** import the same PNG sheets as the web page for the phone's pet, or save any sheet as a template.
+
+Build: `cd android && ./gradlew assembleRelease` (needs the Android SDK with NDK 29 and CMake 3.31; the app
+compiles `firmware/byteling/*.cpp` directly). `android/tools/jni-test/run.sh` tests the app's native host
+through real JNI on a desktop.
+
+The phone commands the board understands (`petget`, `petput`, `petcommit`, `duel`, `gift`) are listed in
+`firmware/byteling/api.h`.
+
+## Handhelds
+
+**Android handhelds (RG Rotate and the like).** The Android app runs as is. With a gamepad present
+the Pet tab drops its touch buttons: the D-pad moves, A selects (hold 1 s on the grave for a new
+egg), B goes back, X shakes, L1/R1 switch tabs. Settings → Handheld can offer Byteling as the home
+screen, so the device starts in the pet. Square screens keep their natural orientation.
+
+**Miyoo Mini / Mini+ (Onion OS).** `sh tools/build_miyoo.sh` builds a static ARM binary of the same
+game code and packs `release/byteling-miyoo.zip`; unzip it at the root of the SD card so it lands in
+`App/Byteling`. It draws straight to the framebuffer and reads the buttons from the input device,
+so it needs no libraries. D-pad, A, B and X as above; SELECT turns the screen off (any button turns
+it back on); MENU saves and quits. The screen also goes off after 45 s idle, and the Mini+ buzzes
+when the pet calls. The pet lives in `App/Byteling/data` in the same files the Android app keeps
+(`pet.bin`, `settings.bin`, `hist.bin`). No radios: no LINK, weather or time sync. The original
+Mini has no clock, so time there only moves while it's on. `tools/run_miyoo_test.sh` runs the ARM
+build under qemu with a file for a screen and scripted buttons.
+
+## Your own sprites
+
+Every piece of art can be replaced without rebuilding the firmware: all 14 creatures, the icon bar,
+the items and the four scenes.
+
+1. On the web page's **Sprites** tab, press **PNG** on any sheet to download it as a template.
+2. Draw over it. Keep the frames side by side and square: frame size = image height, frame count =
+   width / height. Transparent pixels (alpha below 50%) stay transparent.
+3. Press **Upload PNG**. The page converts it to the board's `.spr` format in the browser and uploads
+   it. The board uses it straight away. **Revert** goes back to the built-in art.
+
+| Sheet | Frames | Sizes |
+|---|---|---|
+| Creatures | up to 8, in this order: idle A, idle B, happy, refuse, eat A, eat B, sleep, attack. Missing frames fall back to the nearest one | 16, 24, 32, 48 or 96 px (scaled to 96 on screen) |
+| `icons` | 17: status, feed, train, battle, link, clean, lights, medic, settings, call, sun, moon, cloud, rain, snow, storm, fog | 12 or 24 px |
+| `items` | 19: meat ×3 bites, protein ×3 bites, poop ×2, pill, heart, empty heart, shot ×2, zzz, sick, bandage, grave, gift, energy | 16 or 32 px |
+| `bg_dawn`, `bg_day`, `bg_dusk`, `bg_night` | 1 picture, no transparency. The horizon is row 42 and feet land on row 55; keep the middle third plain so the pet reads. Weather, the sun, moons and twinkling stars are drawn on top | 160 x 58 (or 320 x 116, halved) |
+
+Creatures face **left**; the game mirrors them when they walk right. Files the board can't use are
+ignored and the built-in art is shown, marked "rejected" on the page.
+
+Offline, `tools/convert_sprites.py my_art.png mote` makes `mote.spr`. To bake new art into the
+firmware, put PNGs in `sprites/` and run `tools/convert_sprites.py` with no arguments; it regenerates
+`firmware/byteling/sprite_data.cpp`.
+
+The built-in art started as generated images, kept in `sprites/source/` with the settings each used
+(`SETTINGS.txt`), and was converted with:
+- `tools/import_sheet.py strip.png name --fill F [--ref frames] [--rim hex] [--lines 0.2] [--keep hex]`:
+  an 8-pose strip to a 48 px sheet, sharing one baseline and scale, with a 32-colour palette that keeps
+  small accents, optional night rim, and passes that keep thin face strokes or tiny bright details.
+- `tools/import_background.py picture.png out.png [--stars]`: crops a scene to the strip by its
+  horizon line and maps it to the 160 x 58 grid, keeping the moss line, sprouts and (at night) stars.
+- `tools/import_ui.py grid.png 24 32 outdir`: slices a 6 x 6 icon grid into `icons.png` and `items.png`.
+
+The first, procedural art is in `sprites/legacy-v1/` (from `tools/gen_creatures.py` and
+`tools/gen_ui.py`). Without a scene picture the game still draws its own sky.
+
+## Wio Tracker L1 E-Ink version
+
+The same game runs on Seeed's Wio Tracker L1 E-Ink (nRF52840, 2.13" 250 x 122 e-ink, trackball,
+SX1262 LoRa, GPS). The rules, pet records and phone protocol are shared, so the phone app works
+with it the same way, and a pet can be copied between the phone, the colour board and the e-ink one.
+
+**Flashing.** Double-tap the board's reset button: a drive called TRACKER L1 appears. Drag
+`release/byteling-wio-eink.uf2` onto it. To go back to Meshtastic, do the same with Meshtastic's UF2
+for the L1 E-Ink. The firmware is built for the S140 7.3.0 SoftDevice the board ships with.
+
+**Controls.**
+- Trackball left/right moves along the icon bar; up/down moves in menus.
+- Clicking the trackball selects.
+- The user button goes back.
+- On the death screen, hold the trackball down to start a new egg.
+
+**What's different on e-ink.**
+- The screen updates on input and on events instead of animating: the pet takes a step every 20 s
+  while awake. A full refresh runs after 20 fast ones, and every half hour, to clear ghosting.
+- The art is in four greys, dithered for the black-and-white panel: creatures at 64 px, items at
+  24 px, icons at 16 px, scenes at 250 x 90. `tools/eink_assets.py` rebuilds it from
+  `sprites/source/` into `firmware/byteling_eink/gsprite_data.cpp`.
+- Training is a turn-based game (aim high or low past the dummy's shield) instead of the timing
+  and shake games. Wild battles start with the same aim choice for a bonus.
+- **Clock and weather.** There's no WiFi. The phone app sends the time and weather whenever it
+  connects and every 30 minutes after. Until then, the GPS sets the clock once it gets a fix
+  (it switches itself off after that, or after 10 minutes).
+- **Battles and gifts between two e-ink Bytelings go over LoRa.** Both players open LINK; the
+  radio only listens while that screen is open. The band is US 915 MHz by default (EU 869 MHz in
+  settings), and both boards must match. Battles with the phone's pet go over Bluetooth, as before.
+- Custom art is converted by the phone app (Board tab > Board art) and stored on the board. There
+  is room for about two custom sheets.
+
+**Building.** `firmware/tools/build_eink.sh <arduino-cli> [config]` stages the shared core next to
+`firmware/byteling_eink/` and builds with the Adafruit nRF52 core, a board entry for the L1 (variant
+from Meshtastic) and RadioLib. `firmware/tools/run_eink_sim.sh` runs the e-ink UI on the desktop
+and writes what the panel would show.
+
+## Power
+
+The screen turns off after 45 s idle; a press or a jolt brings it back. With WiFi and BLE both on, the
+board draws far more than SkullDice. After *Settings > Sleep* minutes idle (default 10; never while
+the web page or phone app is in use) it deep-sleeps. While asleep:
+- It wakes every 10 minutes for a fraction of a second, with no screen or radio, to keep the pet's
+  time going.
+- If the pet is calling, it wakes every 2 minutes instead and blinks the LED amber.
+
+Set Sleep to *never* for a desk pet on USB.
+
+## Testing
+
+`firmware/tools/run_sim.sh` builds the game rules, battle code, UI and API on the desktop with
+AddressSanitizer. It then:
+- Runs the rule tests: hatching, care mistakes, sleep and lights, sickness, every evolution branch,
+  deterministic battles, catch-up limits, sprite validation, the command API.
+- Renders a scripted play session to PNGs, which is where the screenshots above come from.
+
+Pass a folder of `.spr` files as a second argument to test custom sprites.
+
+## Not yet verified on hardware
+
+This build compiles and passes the desktop tests, but hasn't run on a board yet. Things to check
+first:
+- The landscape orientation (`MADCTL` in `lcd.cpp`; the *Flip* setting swaps the two rotations).
+- The tilt direction (`TILT_SIGN`).
+- The shake thresholds (`SHAKE_G`).
+- WiFi, BLE and ESP-NOW running together on one radio.

@@ -1,0 +1,9 @@
+<resources>
+    <style name="Theme.Byteling" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg</item>
+        <item name="android:statusBarColor">@color/bg</item>
+        <item name="android:navigationBarColor">@color/bg</item>
+    </style>
+    <color name="bg">#0B0718</color>
+    <color name="icon_bg">#120A24</color>
+</resources>

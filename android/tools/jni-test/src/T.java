@@ -1,0 +1,109 @@
+import dev.byteling.app.nativecore.Core;
+import java.nio.file.*;
+public class T {
+  static int fails = 0;
+  static void check(boolean c, String m) { if (!c) { fails++; System.out.println("FAIL " + m); } else System.out.println("ok   " + m); }
+  static long ms = 1000;
+  static int fr(boolean press, boolean dbl, boolean l, boolean r, long now) { ms += 33; return Core.frame(null, press, dbl, false, 0, l, r, 0, ms, now, -28800); }
+  public static void main(String[] a) throws Exception {
+    System.load(a[0]);
+    String dir = a[1];
+    long now = 1796018580L;
+    Core.init(dir, now, -28800);
+    String st = Core.command("state");
+    check(st.contains("\"species\":\"egg\""), "fresh install starts with an egg");
+    for (int i = 0; i < 10; i++) fr(false, false, false, false, now);
+    Core.save();
+    check(Files.size(Paths.get(dir, "pet.bin")) == 280 && Files.exists(Paths.get(dir, "settings.bin")), "pet.bin (280 bytes) and settings.bin saved");
+    // 11 minutes later the egg hatches
+    int f = fr(false, false, false, false, now + 11 * 60);
+    check(Core.command("state").contains("\"species\":\"mote\""), "egg hatched after 10 game minutes");
+    String roster = Core.command("species");
+    check(roster.contains("\"sheet\":\"seraphex\",\"name\":\"SERAPHEX\",\"stage\":\"PERFECT\"") && roster.contains("15+ battles"),
+          "species roster over JNI (" + roster.length() + " chars)");
+    // the game asks for a duel through the event queue: open LINK with a peer, pick it, BATTLE
+    Core.setPeers("1 6 3 2 120 -1 BOARDPET\n123456 7 2 1 90 3 PHONEPAL\nbad line", true);
+    for (int i = 0; i < 200; i++) fr(false, false, false, false, now + 11 * 60);   // let the hatch animation finish
+    fr(false, true, false, false, now + 660); fr(true, false, false, false, now + 660);  // show cursor (slot 0)
+    for (int i = 0; i < 4; i++) fr(false, false, false, true, now + 660);              // to LINK (slot 4)
+    fr(true, false, false, false, now + 660);
+    String ev = Core.pollEvents();
+    check(ev != null && ev.contains("scan 1"), "LINK screen asks for a scan: " + (ev == null ? "null" : ev.trim()));
+    fr(true, false, false, false, now + 660);   // pick the peer -> peer menu
+    fr(true, false, false, false, now + 660);   // BATTLE (a Mote can't battle: explains instead)
+    ev = Core.pollEvents();
+    check(ev == null || !ev.contains("duel"), "a baby can't challenge (no duel event)");
+    check(!Core.cantBattleReason().isEmpty() && Core.fighter().isEmpty(), "reason given: " + Core.cantBattleReason());
+    // transfer a battle-ready pet in from "the board" through the API, the way the app does it
+    String got = Core.command("petget");
+    String b64 = got.replaceAll(".*\"b64\":\"([^\"]+)\".*", "$1");
+    byte[] raw = java.util.Base64.getDecoder().decode(b64);
+    raw[8] = 6;  // species = HEXMOTH (offset 8 in Pet), an adult
+    raw[32] = 3; // energy (offset 32), so it can battle
+    java.util.zip.CRC32 crc = new java.util.zip.CRC32(); crc.update(raw);
+    for (int off = 0; off < raw.length; off += 90) {
+      byte[] ch = java.util.Arrays.copyOfRange(raw, off, Math.min(raw.length, off + 90));
+      String r = Core.command("petput " + off + " " + java.util.Base64.getEncoder().encodeToString(ch));
+      if (!r.contains("\"ok\":true")) check(false, "petput " + r);
+    }
+    String r = Core.command("petcommit " + crc.getValue());
+    check(r.contains("\"ok\":true") && Core.command("state").contains("\"species\":\"hexmoth\""), "pet replaced via petput/petcommit: " + r);
+    for (int i = 0; i < 5; i++) fr(false, false, false, false, now + 700);
+    check(Core.speciesSheet(6).equals("hexmoth"), "species sheet lookup");
+    int[] px = Core.sheetFrame("hexmoth", 0);
+    check(px != null && px[0] == 48 && px[1] == 48 && px.length == 2 + 48 * 48, "sprite frame for the hub (48x48 ARGB)");
+    int[] bi = Core.builtinInfo("bg_night");
+    check(bi != null && bi[0] == 160 && bi[1] == 58 && bi[2] == 1, "scene sheet is 160x58, one frame");
+    int[] info = Core.builtinInfo("items");
+    check(info != null && info[2] == 19, "items sheet has 19 frames");
+    check(Core.checkSprite("mote", new byte[]{1,2,3}).length() > 0, "garbage sprite rejected: " + Core.checkSprite("mote", new byte[]{1,2,3}));
+    byte[] spr = Files.readAllBytes(Paths.get(a[2]));
+    check(Core.checkSprite("mote", spr).isEmpty(), "a real .spr for mote accepted");
+    check(!Core.checkSprite("icons", spr).isEmpty(), "a creature .spr refused for icons: " + Core.checkSprite("icons", spr));
+    // gift from the in-game LINK menu goes out as a line for the board
+    r = Core.command("act meat");
+    check(r.contains("ok"), "act meat via the API: " + r);
+    // LINK with a phone nearby: our challenge goes out with its uid; theirs comes back as an answer
+    long t = now + 700;
+    for (int i = 0; i < 4; i++) fr(false, true, false, false, t);
+    for (int i = 0; i < 100; i++) fr(false, false, false, false, t);
+    check(Core.linkCard().matches("\\d+ \\d+ \\d+ \\d+ \\d+ .+") || !Core.command("state").contains("\"alive\":1"),
+          "link card: " + Core.linkCard());
+    Core.pollEvents();
+    fr(false, true, false, false, t); fr(true, false, false, false, t);
+    for (int i = 0; i < 4; i++) fr(false, false, false, true, t);
+    fr(true, false, false, false, t);                  // LINK
+    for (int i = 0; i < 10; i++) fr(false, false, false, false, t);
+    fr(false, false, false, true, t);                  // cursor to the phone (second peer)
+    fr(true, false, false, false, t);                  // its menu
+    boolean canFight = !Core.fighter().isEmpty();
+    fr(true, false, false, false, t);                  // BATTLE
+    ev = Core.pollEvents();
+    if (canFight) check(ev != null && ev.contains("challenge 123456 "), "challenge to the phone by uid: " + ev);
+    else check(ev == null || !ev.contains("challenge"), "can't fight now (" + Core.cantBattleReason() + "): no challenge");
+    for (int i = 0; i < 4; i++) fr(false, true, false, false, t);
+    for (int i = 0; i < 100; i++) fr(false, false, false, false, t);
+    Core.pollEvents();
+    Core.linkChallenged(777, 7, 2, 1, 90, 3, "PAL", 999);
+    fr(false, false, false, false, t);
+    fr(true, false, false, false, t);                  // answer the prompt
+    ev = Core.pollEvents();
+    check(ev != null && ev.matches("(?s).*answer [01] 777 999.*"), "answer to a phone's challenge: " + ev);
+    if (canFight) check((fr(false, false, false, false, t) & 2) != 0, "accepting starts the battle");
+    String before = Core.command("state").replaceAll(".*\"pills\":(\\d+).*", "$1");
+    Core.giftReceived("PAL", 1);
+    String after = Core.command("state").replaceAll(".*\"pills\":(\\d+).*", "$1");
+    check(Integer.parseInt(after) == Integer.parseInt(before) + 1, "gift from a phone: pills " + before + " -> " + after);
+    // background worker path: a day later, ticked without a UI frame
+    int bg = Core.backgroundTick(dir, now + 86400, -28800);
+    String st2 = Core.command("state");
+    check((bg & 4) != 0 || st2.contains("\"alive\":0"), "background tick ran: flags " + bg);
+    check(st2.contains("\"ageMin\":"), "state after a day: " + st2.replaceAll(".*(\"hunger\":\\d+,\"strength\":\\d+).*", "$1"));
+    // reload from disk in a "new process": same pet
+    Core.save();
+    byte[] disk = Files.readAllBytes(Paths.get(dir, "pet.bin"));
+    check(disk.length == 280 && disk[8] == 6, "saved pet is the hexmoth");
+    System.out.println(fails == 0 ? "ALL OK" : fails + " FAILED");
+    System.exit(fails == 0 ? 0 : 1);
+  }
+}
