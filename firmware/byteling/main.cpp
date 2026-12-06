@@ -900,7 +900,9 @@ void loop() {
 
 #if HAS_RGB_LED || defined(PIN_STATUS_LED)
   // LED: flashes asked for over the API, else a pulse (RGB) or a blip (one colour) while it calls.
-  while (gLedPhases > 0 && now - gLedPhaseMs >= 150) { gLedPhases = gLedPhases - 1; gLedPhaseMs = gLedPhaseMs + 150; }
+  // Signed: a flash asked for during this pass (the Test LED row, the web API) starts after `now`,
+  // and unsigned that difference wrapped round to ~49 days, which used every phase up at once.
+  while (gLedPhases > 0 && (int32_t)(now - gLedPhaseMs) >= 150) { gLedPhases = gLedPhases - 1; gLedPhaseMs = gLedPhaseMs + 150; }
   static uint8_t lastLed = 255;
   uint8_t led = 0;
   if (gLedPhases > 0) led = gLedPhases % 2 == 0 ? 40 : 0;
