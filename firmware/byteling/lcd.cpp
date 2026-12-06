@@ -93,10 +93,25 @@ constexpr int STRIP_ROWS = 16;
 #endif
 constexpr int STRIP_PX = gfx::W * STRIP_ROWS;
 constexpr int NSTRIP = (gfx::H + STRIP_ROWS - 1) / STRIP_ROWS;
-spi_device_handle_t sDev;
+spi_device_handle_t sDev = nullptr;
 uint16_t* sBounce[2] = {nullptr, nullptr};
 spi_transaction_t sTrans[2];
 bool sBusy[2] = {false, false};
+#ifndef LCD_PARTIAL
+#define LCD_PARTIAL 0
+#endif
+#ifndef LCD_PANEL_SLEEP
+#define LCD_PANEL_SLEEP 0
+#endif
+#if LCD_PARTIAL
+// What each strip of rows last sent: a frame only sends the strips that changed, as one window.
+uint32_t sStripHash[NSTRIP];
+bool sForceFull = true;
+#endif
+#if LCD_PANEL_SLEEP
+bool sAsleep = false;              // backlight 0: the panel's in SLPIN too
+const uint16_t* sLastFb = nullptr;
+#endif
 
 void IRAM_ATTR preCb(spi_transaction_t* t) { gpio_set_level((gpio_num_t)PIN_LCD_DC, (int)(intptr_t)t->user); }
 
@@ -123,9 +138,42 @@ void waitAll() {
     }
 }
 
+// Rows [r0, r1] of the frame as the window (all 320 columns).
+void rowWindow(int r0, int r1) {
+  uint16_t a = LCD_PANEL_OFS + r0, b = LCD_PANEL_OFS + r1;
+  uint8_t ra[4] = {(uint8_t)(a >> 8), (uint8_t)a, (uint8_t)(b >> 8), (uint8_t)b};
+  cmd(0x2B, ra, 4);
+}
+
 }  // namespace
 
 void lcdBacklight(uint8_t level) {
+#if LCD_PANEL_SLEEP
+  // (lcdBegin sets 0 before the bus is up: no sleep then.)
+  if (level == 0 && !sAsleep && sDev) {   // the backlight off, then the panel to sleep (it stops driving)
+#if ESP_ARDUINO_VERSION_MAJOR >= 3
+    ledcWrite(PIN_LCD_BL, 0);
+#else
+    ledcWrite(0, 0);
+#endif
+    waitAll();
+    cmd(0x28);   // DISPOFF
+    cmd(0x10);   // SLPIN
+    sAsleep = true;
+    return;
+  }
+  if (level == 0 && sAsleep) return;
+  if (level && sAsleep) {   // awake, the newest frame in, then the picture and the light
+    cmd(0x11);   // SLPOUT
+    delay(120);
+    sAsleep = false;
+#if LCD_PARTIAL
+    sForceFull = true;
+#endif
+    if (sLastFb) { lcdPush(sLastFb); waitAll(); }
+    cmd(0x29);   // DISPON
+  }
+#endif
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
   ledcWrite(PIN_LCD_BL, level);
 #else
@@ -137,6 +185,9 @@ void lcdSetFlip(bool flip) {
   waitAll();
   uint8_t m = flip ? MADCTL_FLIPPED : MADCTL_NORMAL;
   cmd(0x36, &m, 1);
+#if LCD_PARTIAL
+  sForceFull = true;
+#endif
 }
 
 void lcdBegin(bool flip) {
@@ -205,10 +256,37 @@ void lcdBegin(bool flip) {
 
 void lcdPush(const uint16_t* fb) {
   if (!sBounce[0] || !sBounce[1]) return;
+  int s0 = 0, s1 = NSTRIP - 1;
+#if LCD_PANEL_SLEEP
+  sLastFb = fb;
+  if (sAsleep) return;   // lcdBacklight sends the newest frame as it wakes
+#endif
+#if LCD_PARTIAL
+  // Only the strips that changed since the last frame, from the first to the last of them.
+  s0 = NSTRIP;
+  s1 = -1;
+  for (int i = 0; i < NSTRIP; i++) {
+    int rows = gfx::H - i * STRIP_ROWS < STRIP_ROWS ? gfx::H - i * STRIP_ROWS : STRIP_ROWS;
+    const uint32_t* w = (const uint32_t*)(fb + (size_t)i * STRIP_PX);
+    uint32_t h = 2166136261u;
+    for (int k = 0; k < rows * gfx::W / 2; k++) h = (h ^ w[k]) * 16777619u;
+    if (sForceFull || h != sStripHash[i]) {
+      sStripHash[i] = h;
+      if (i < s0) s0 = i;
+      s1 = i;
+    }
+  }
+  sForceFull = false;
+  if (s1 < 0) return;   // nothing changed
   waitAll();
+  int lastRow = (s1 + 1) * STRIP_ROWS - 1;
+  rowWindow(s0 * STRIP_ROWS, lastRow < gfx::H ? lastRow : gfx::H - 1);
+#else
+  waitAll();
+#endif
   cmd(0x2C);  // RAMWR restarts at the window origin
   spi_transaction_t* r;
-  for (int i = 0; i < NSTRIP; i++) {
+  for (int i = s0; i <= s1; i++) {
     int b = i & 1;
     if (sBusy[b]) {  // the buffer we're about to refill must be out first (results come in order)
       spi_device_get_trans_result(sDev, &r, portMAX_DELAY);
@@ -242,6 +320,9 @@ void lcdPush(const uint16_t* fb) {
 void lcdSleep() {
   lcdBacklight(0);
   waitAll();
+#if LCD_PANEL_SLEEP
+  if (sAsleep) return;   // lcdBacklight(0) has put it to sleep
+#endif
   cmd(0x28);  // DISPOFF
   cmd(0x10);  // SLPIN
   delay(10);

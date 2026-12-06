@@ -340,8 +340,12 @@ void netTask(void*) {
           xSemaphoreGive(gHookLock);
         }
       }
+      // Off and on with esp_wifi_stop/start: the radio stops, but the driver keeps its memory.
+      // (WiFi.mode(WIFI_OFF) frees it and has to allocate it all again, which on the C6's
+      // fragmented heap may not succeed.) Arduino still thinks Wi-Fi is started, which it is again
+      // before anything here asks it for anything.
       if (!gRadioOn && want) {
-        WiFi.mode(WIFI_STA);
+        esp_wifi_start();
         WiFi.setSleep(true);
         applyTxPower("radio on");
         linkRadioUp();
@@ -353,8 +357,8 @@ void netTask(void*) {
       } else if (gRadioOn && !want && now - gIdleSince > 5000 && now - gRadioSince > 8000) {
         if (mdns) { MDNS.end(); mdns = false; }
         linkRadioDown();
-        WiFi.disconnect(true, false);
-        WiFi.mode(WIFI_OFF);
+        esp_wifi_disconnect();
+        esp_wifi_stop();
         gRadioOn = false;
         st = IDLE;
         xSemaphoreTake(gLock, portMAX_DELAY);
@@ -546,6 +550,7 @@ bool netRadioOn() { return gRadioOn; }
 void netShutdown() {
   reqStop = true;
   delay(60);
+  if (!gRadioOn) return;   // already stopped (RADIO_ON_DEMAND): nothing on the air
   if (gAp) { gDns.stop(); WiFi.softAPdisconnect(true); }
   WiFi.disconnect(true, false);
   WiFi.mode(WIFI_OFF);

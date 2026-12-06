@@ -314,20 +314,22 @@ bool gSleepReq = false;
 // need it. If the core was built without power management, the clock is set by hand instead:
 // CPU_IDLE_MHZ while the screen is off, 240 while it's on.
 bool gDfs = false;
+int gCpuMax = 0;   // the clock the build runs at (240 on the S3, 160 on the C6)
 void powerScalingBegin() {
+  gCpuMax = (int)getCpuFrequencyMhz();
   esp_pm_config_t pm = {};
-  pm.max_freq_mhz = 240;
+  pm.max_freq_mhz = gCpuMax;
   pm.min_freq_mhz = CPU_IDLE_MHZ;
   pm.light_sleep_enable = false;
   esp_err_t e = esp_pm_configure(&pm);
   gDfs = e == ESP_OK;
-  if (gDfs) Serial.printf("power: frequency scaling on, 240/%d MHz\n", CPU_IDLE_MHZ);
-  else Serial.printf("power: no frequency scaling in this core (%s): clock set by hand\n", esp_err_to_name(e));
+  if (gDfs) Serial.printf("power: frequency scaling on, %d/%d MHz\n", gCpuMax, CPU_IDLE_MHZ);
+  else Serial.printf("power: no frequency scaling in this core (%s): %d MHz with the screen off\n", esp_err_to_name(e), CPU_IDLE_MHZ);
 }
 void cpuForScreen(bool on) {
-  if (gDfs) return;
+  if (gDfs || !gCpuMax) return;
   static int cur = 0;
-  int want = on ? 240 : CPU_IDLE_MHZ;
+  int want = on ? gCpuMax : CPU_IDLE_MHZ;
   if (want != cur) { setCpuFrequencyMhz(want); cur = want; }
 }
 #endif
@@ -466,6 +468,10 @@ void powerOff(bool manual = false) {
   while (bootDown()) delay(10);  // wait for release, or we'd wake at once
   delay(60);
 #if BOARD_C6
+  // The touch controller held in reset for the sleep (the restart after it resets it anyway); the
+  // panel is in SLPIN and its backlight off from lcdSleep.
+  pinMode(PIN_TP_RST, OUTPUT);
+  digitalWrite(PIN_TP_RST, LOW);
   gRtc.called = petCalling(gPet) && gPet.alive;   // a call that's already on doesn't wake it again
   gRtc.wakes = 0;
   if (manual) {
@@ -877,7 +883,12 @@ void loop() {
   tickPet();
 #if RADIO_ON_DEMAND
   // On USB it stays up (the web page reachable, as before); on the battery, only while it's used.
-  netRadioWant(gOnUsb || linkWantsRadio() || webRecentlyUsed(120000) || uiWantsRadio());
+#if HAS_PMU
+  bool usb = gOnUsb;
+#else
+  bool usb = gauge.charging || gauge.full;   // no USB sense on this board: the gauge's charge state
+#endif
+  netRadioWant(usb || linkWantsRadio() || webRecentlyUsed(120000) || uiWantsRadio());
 #endif
 
   bool anyInput = false;

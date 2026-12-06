@@ -44,6 +44,12 @@ What's different on this board:
   LED, so a new call wakes the whole thing and turns the screen on.
 - **Memory.** There's no PSRAM, so uploaded sprite sheets are drawn straight from flash: each sheet
   has its own fixed slot in a raw partition, so uploads don't share a free-space pool.
+- **Battery life** (as on the AMOLED-1.8; the settings are in this board's part of `config.h`): Wi-Fi
+  runs only while something needs it (LINK, the Wi-Fi screen, the web page in use, sync windows, or
+  while it's charging), switched with `esp_wifi_stop`/`start` so the driver keeps its memory. The
+  backlight dims to 30% after 12 s untouched and goes off at 30 s, when the panel sleeps too. A
+  frame only sends the strips of rows that changed, idle frames run at 15 fps, and the CPU drops
+  to 80 MHz with the screen off. Asleep, the touch controller is held in reset.
 
 ### Waveshare ESP32-S3-Touch-AMOLED-1.8
 
@@ -353,7 +359,8 @@ and writes what the panel would show.
 
 ## Power
 
-The screen turns off after 45 s idle; a press or a jolt brings it back. With WiFi and BLE both on, the
+The screen turns off after 45 s idle (30 s on the C6 and the AMOLED-1.8, which dim first); a press
+or a jolt brings it back. With WiFi and BLE both on, the
 board draws far more than SkullDice. After *Settings > Sleep* minutes idle (default 10; never while
 the web page or phone app is in use) it deep-sleeps. While asleep:
 - It wakes every 10 minutes for a fraction of a second, with no screen or radio, to keep the pet's

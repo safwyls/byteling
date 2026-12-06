@@ -72,6 +72,15 @@
 #define PIN_BAT_ADC    0           // 200K/100K divider
 #define BAT_DIVIDER    3.0f
 #define BAT_ADC_SCALE  1.0f
+// ---- Battery: what the firmware does to stretch the cell (as on the AMOLED-1.8; see there) -------
+#define RADIO_ON_DEMAND 1          // Wi-Fi/ESP-NOW only while used, plus sync windows; on while charging
+#define DIM_AFTER_S    12          // idle seconds before the backlight dims
+#define DIM_PCT        30          // ...to this share of the brightness setting
+#define IDLE_FRAME_MS  66          // frame time when nothing's being touched or played (15 fps)
+#define CPU_IDLE_MHZ   80          // the CPU drops to this with the screen off (160 otherwise)
+#define SCREEN_OFF_S   30          // (45 on the 1.47B) idle seconds before the screen goes off
+#define LCD_PARTIAL    1           // a frame only sends the strips of rows that changed
+#define LCD_PANEL_SLEEP 1          // the panel sleeps (not just the backlight) while the screen is off
 
 #elif BOARD_AMOLED18
 // ============================ ESP32-S3-Touch-AMOLED-1.8 ==================================
