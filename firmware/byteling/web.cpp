@@ -78,6 +78,9 @@ void handleSprites() {
     if (!strcmp(b.name, "bg_day")) label = "SCENE: DAY";
     if (!strcmp(b.name, "bg_dusk")) label = "SCENE: DUSK";
     if (!strcmp(b.name, "bg_night")) label = "SCENE: NIGHT";
+    if (!strcmp(b.name, "icons36")) label = "ICONS: BARS (36 PX)";     // the AMOLED-1.8 build's extra sizes
+    if (!strcmp(b.name, "icons48")) label = "ICONS: MENU TILES (48 PX)";
+    if (!strcmp(b.name, "items48")) label = "ITEMS: MENU TILES (48 PX)";
     const Sheet& cur = sheetGet(b.name);
     len += snprintf(gBuf + len, BUF - len,
                     "%s{\"name\":\"%s\",\"label\":\"%s\",\"w\":%u,\"h\":%u,\"n\":%u,\"custom\":%d,\"inUse\":%d,\"curW\":%u,\"curN\":%u}",

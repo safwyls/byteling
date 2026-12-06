@@ -119,8 +119,17 @@ float sinT(float hz, float ph = 0) { return sinf((now / 1000.f) * 6.2832f * hz +
 const Sheet& icons() { return sheetGet("icons"); }
 const Sheet& items() { return sheetGet("items"); }
 
+// The tall layout's builds carry the icons and items drawn again at the sizes it shows them at
+// ("icons36", "icons48", "items48", from the same source art). Used unless the sheet has been
+// replaced with an upload, which is then scaled as before.
+const Sheet& sizedSheet(const Sheet& base, const char* name, int px) {
+  if (base.custom || px == base.w) return base;
+  const Sheet& hd = sheetGet(name);
+  return hd.px && hd.w == px ? hd : base;
+}
+
 void drawIcon(int f, int cx, int y, SpriteMode m = SPR_NORMAL, int px = 24) {
-  const Sheet& s = icons();
+  const Sheet& s = px == 36 ? sizedSheet(icons(), "icons36", 36) : icons();
   int k = sheetScale(s, px);
   if (s.w && k * s.w != px && px > s.w) {   // between whole steps (the tall bars' 1.5x)
     spriteSized(s, f, cx - px / 2, y, px, px * s.h / s.w, false, m);
@@ -138,8 +147,10 @@ void drawItem(int f, int x, int y, bool flip = false, SpriteMode m = SPR_NORMAL,
 // Small creatures don't fill their frame, so status icons and food go by this, not the frame.
 struct Box { int l, t, r; };
 // A creature's drawn size: about 96 px (whole steps of its sheet), a quarter more on the tall
-// layout (2.5x for the 48-px sheets, drawn with nearest-neighbour stretching).
+// layout: 120 px, which its built-in 60-px sheets make in whole steps; other sheets (uploads) are
+// stretched to it with nearest-neighbour.
 int creatureSize(const Sheet& s) {
+  if (UI_TALL && s.w && 120 % s.w == 0) return 120;
   int base = s.w * sheetScale(s, 96);
   return UI_TALL ? base * 5 / 4 : base;
 }
@@ -245,8 +256,8 @@ int tileAt(int x, int y) {
 void drawTileArt(const Tile& t, int cx, int cy, SpriteMode m) {
   const Sheet* sh = nullptr;
   int f = t.frame;
-  if (t.src == TS_ICON) sh = &icons();
-  else if (t.src == TS_ITEM) sh = &items();
+  if (t.src == TS_ICON) sh = &sizedSheet(icons(), "icons48", TILE_ART);
+  else if (t.src == TS_ITEM) sh = &sizedSheet(items(), "items48", TILE_ART);
   else if (t.src == TS_EGG) { sh = &sheetGet(SPECIES[SP_EGG].sheet); f = creatureFrame(*sh, F_IDLE_A); }
   if (!sh || !sh->px || !sh->w) return;
   int dh = TILE_ART * sh->h / sh->w;
@@ -1500,6 +1511,11 @@ void drawDeath() {
 void miniCreature(int species, int cx, int bottom, int maxPx) {
   const Sheet& s = sheetGet(SPECIES[species].sheet);
   if (!s.px) return;
+  if (s.w > maxPx && s.w % maxPx) {   // e.g. the tall layout's 60-px sheets into a 48-px slot
+    int f = creatureFrame(s, F_IDLE_A), h = maxPx * s.h / s.w;
+    spriteSized(s, f, cx - maxPx / 2, bottom - h, maxPx, h);
+    return;
+  }
   int step = (s.w + maxPx - 1) / maxPx;
   if (step < 1) step = 1;
   int f = creatureFrame(s, F_IDLE_A);

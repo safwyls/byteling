@@ -76,7 +76,7 @@ bool sprAcceptable(const char* name, const Sheet& s) {
   if (b->n == 1)                                                        // background: exact size
     return s.n == 1 && s.w == b->w && s.h == b->h;
   if (s.w != s.h) return false;
-  if (b->n == 8) return s.n >= 1 && s.n <= 8 && 96 % s.w == 0;           // creatures
+  if (b->n == 8) return s.n >= 1 && s.n <= 8 && (96 % s.w == 0 || s.w == b->w);  // creatures (or the build's own size)
   return s.n >= b->n && (s.w == b->w || s.w * 2 == b->w);               // icons / items: 1x or half size
 }
 

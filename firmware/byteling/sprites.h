@@ -1,7 +1,9 @@
 // Sprite sheets: built into the firmware, or replaced by .spr files uploaded to the board.
 //
 // A sheet is N frames of w x h RGB565 pixels; 0xF81F is transparent.
-// Creatures:  8 square frames, facing left, 16/24/32/48/96 px -> drawn at 96 px.
+// Creatures:  8 square frames, facing left, 16/24/32/48/96 px -> drawn at 96 px. (The AMOLED-1.8
+//             build has its own 60-px built-ins, drawn at 120, plus "icons36", "icons48" and
+//             "items48": sprite_data_hd.cpp.)
 // "icons":    17 frames of 24 px (menu + weather; 12 px too)  -> drawn at 24 px.
 // "items":    19 frames of 32 px (16 px too)                   -> drawn at 32 px.
 // "bg_dawn", "bg_day", "bg_dusk", "bg_night": one 160x58 frame -> drawn at 2x as the scene.

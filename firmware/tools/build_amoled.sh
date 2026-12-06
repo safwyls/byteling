@@ -12,7 +12,8 @@ stage=/tmp/byteling_amoled/byteling
 rm -rf /tmp/byteling_amoled && mkdir -p $stage
 cp byteling/* $stage/
 # GFX_H 263: the game frame is 320x263, which scaled 7/5 fills the panel's 448x368 exactly.
-printf '#pragma once\n#define BOARD_AMOLED18 1\n#define GFX_H 263\n' > $stage/board_variant.h
+# SPRITES_HD: the larger built-in sprites (sprite_data_hd.cpp) instead of sprite_data.cpp.
+printf '#pragma once\n#define BOARD_AMOLED18 1\n#define GFX_H 263\n#define SPRITES_HD 1\n' > $stage/board_variant.h
 FQBN="esp32:esp32:esp32s3:FlashSize=16M,PartitionScheme=app3M_fat9M_16MB,CDCOnBoot=cdc,USBMode=hwcdc,FlashMode=qio,PSRAM=opi,CPUFreq=240"
 $CLI compile --fqbn "$FQBN" --build-path build_amoled $EXTRA $stage
 mkdir -p ../release

@@ -262,7 +262,14 @@ int main(int argc, char** argv) {
   CHECK(mins == 7 * 1440, "catch-up capped at a week (%u)", mins);
   // sprites: built-ins and a custom override
   const Sheet& sh = sheetGet("nebulisk");
-  CHECK(!customDir.empty() || (sh.w == 48 && sh.n == 8 && !sh.custom), "built-in sheet");
+#if SPRITES_HD
+  constexpr int CREATURE_PX = 60;   // the AMOLED-1.8 build's own sheets
+  CHECK(sheetGet("icons36").w == 36 && sheetGet("icons48").w == 48 && sheetGet("items48").w == 48, "HD icon and item sheets");
+  { Sheet t; t.n = 8; t.w = t.h = 60; CHECK(sprAcceptable("mote", t), "60 px creature accepted where it's the built-in size"); }
+#else
+  constexpr int CREATURE_PX = 48;
+#endif
+  CHECK(!customDir.empty() || (sh.w == CREATURE_PX && sh.n == 8 && !sh.custom), "built-in sheet");
   for (const char* bg : {"bg_dawn", "bg_day", "bg_dusk", "bg_night"}) {
     const Sheet& b = sheetGet(bg);
     CHECK(b.w == 160 && b.h == 58 && b.n == 1, "background %s is 160x58 (%dx%d)", bg, b.w, b.h);

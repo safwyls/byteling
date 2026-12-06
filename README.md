@@ -70,6 +70,13 @@ What's different on this board:
   of 96). FEED, TRAIN, BATTLE, a nearby Byteling's menu and START OVER? show their choices side by
   side as icon tiles (tilt to move, or tap one to pick it). On touch, the menu wheel has bigger rows
   and text, and the BACK button, page dots, hints and FIGHT/NO buttons are larger.
+- **Sprites.** This build has its own built-in art (`sprite_data_hd.cpp`, from `sprites/hd/`):
+  the creatures at 60 px, drawn at exactly 2x, and the icons and items again at 36 and 48 px for
+  the bars and menu tiles. All of it is cut from the same source art as the 48 px sheets
+  (`tools/make_hd_sprites.py`, settings in `sprites/source/SETTINGS_HD.txt`), then
+  `tools/convert_sprites.py` writes both data files. Uploads work as on the other boards (a 48 px
+  creature is stretched to 120 px), and the web page lists the extra icon and item sizes so they can
+  be replaced too.
 - **Touch** works as on the C6 board.
 - **PWR button** (through the AXP2101): a short press turns the screen off or on. A long press
   (1.5 s) puts it to sleep, and BOOT wakes it. Holding it 6 s makes the PMU cut power completely.
