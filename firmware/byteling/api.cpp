@@ -248,8 +248,8 @@ bool apiSet(const char* k, const char* v, bool& wifi) {
   } else if (!strcmp(k, "tempf")) {
     if (!parseBool(v, b)) return false;
     s.tempF = b;
-  } else if (!strcmp(k, "sound")) {   // 0 off, 1 on (quiet on a speaker), 2 loud (speaker)
-    if (!parseInt(v, 0, 2, x)) {
+  } else if (!strcmp(k, "sound")) {   // 0 off, 1 on (speaker: quiet), 2 medium, 3 loud
+    if (!parseInt(v, 0, 3, x)) {
       if (!parseBool(v, b)) return false;
       x = b;
     }

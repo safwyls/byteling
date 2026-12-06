@@ -416,7 +416,7 @@ fun SettingsEditor(s: JSONObject, onSet: (String, String) -> Unit, boardOnly: Bo
         if (s.optBoolean("speaker")) {
             Text("Sound", color = Pal.dim, fontSize = 13.sp)
             Row {
-                for ((v, label) in listOf(0 to "Off", 1 to "Quiet", 2 to "Loud")) {
+                for ((v, label) in listOf(0 to "Off", 1 to "Quiet", 2 to "Medium", 3 to "Loud")) {
                     val on = s.optInt("sound") == v
                     if (on) Button(onClick = {}) { Text(label) } else OutlinedButton(onClick = { onSet("sound", "$v") }) { Text(label) }
                     Spacer(Modifier.width(6.dp))

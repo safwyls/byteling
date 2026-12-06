@@ -16,7 +16,7 @@ struct Settings {
   uint8_t mortal;       // pets can die
   uint8_t weatherFx;    // real weather affects care rates
   uint8_t loraBand;     // e-ink board: 0 = US 915 MHz, 1 = EU 869 MHz (unused elsewhere)
-  uint8_t sound;        // e-ink: buzzer for calls (0/1). AMOLED-1.8 speaker: 0 off, 1 quiet, 2 loud
+  uint8_t sound;        // e-ink: buzzer for calls (0/1). AMOLED-1.8 speaker: 0 off, 1 quiet, 2 medium, 3 loud
   int32_t tzManual;     // seconds east of UTC, used until the weather service gives one
   float lat, lon;       // 0,0 = find from IP address
   char ssid[33];

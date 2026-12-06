@@ -628,8 +628,8 @@ void buildSettings() {
   snprintf(b, sizeof b, "BRIGHT %d%%", (gSettings.bright * 100 + 128) / 255);
   addSet(SET_BRIGHT, b);
   if (hostHasSpeaker()) {
-    static const char* const SL[] = {"SOUND OFF", "SOUND QUIET", "SOUND LOUD"};
-    addSet(SET_SOUND, SL[gSettings.sound > 2 ? 2 : gSettings.sound]);
+    static const char* const SL[] = {"SOUND OFF", "SOUND QUIET", "SOUND MEDIUM", "SOUND LOUD"};
+    addSet(SET_SOUND, SL[gSettings.sound > 3 ? 3 : gSettings.sound]);
     addSet(SET_MUSIC, gSettings.music ? "MUSIC ON" : "MUSIC OFF");
   }
   if (hostHasLed()) addSet(SET_TEST_LED, "TEST LED");
@@ -882,7 +882,7 @@ void menuSelect() {
         case SET_BRIGHT: gSettings.bright = gSettings.bright >= 250 ? 64 : (uint8_t)(gSettings.bright + 64 > 255 ? 255 : gSettings.bright + 64); break;
         case SET_FLIP: gSettings.flip ^= 1; break;
         case SET_SOUND:
-          gSettings.sound = (uint8_t)((gSettings.sound + 1) % 3);
+          gSettings.sound = (uint8_t)((gSettings.sound + 1) % 4);
           hostSound(SND_HAPPY);   // a sample at the new level
           break;
         case SET_MUSIC: gSettings.music ^= 1; hostSound(SND_SELECT); break;

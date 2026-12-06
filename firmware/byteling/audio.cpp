@@ -191,11 +191,12 @@ bool i2sBegin() {
   return i2s_channel_init_std_mode(sTx, &sc) == ESP_OK;
 }
 
-// Master volume from Settings > Sound: off, quiet, loud (Q8).
+// Master volume from Settings > Sound (Q8): off, quiet, medium, loud. About 9 dB between steps.
 int masterGain() {
   switch (gSettings.sound) {
     case 0: return 0;
-    case 1: return 115;   // ~0.45
+    case 1: return 40;    // ~0.16, -16 dB
+    case 2: return 115;   // ~0.45, -7 dB
     default: return 256;
   }
 }

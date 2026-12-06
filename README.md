@@ -86,7 +86,7 @@ What's different on this board:
   or under 1C. The connector is MX1.25 2-pin: check the polarity of any cell from elsewhere.
 - **Speaker.** Sound effects for the game's events (menus, eating, cleaning, training, battles,
   calls, hatching, evolving) and optional looping chiptunes on the home screen, in training and in
-  battles. *Settings > Sound* is off, quiet (the default) or loud; *Settings > Music* is off by
+  battles. *Settings > Sound* is off, quiet (the default), medium or loud; *Settings > Music* is off by
   default. The sounds aren't in the app: they're a separate 2.5 MB image in the second app slot,
   which this firmware doesn't use because it has no OTA updates. Flash it once:
 
