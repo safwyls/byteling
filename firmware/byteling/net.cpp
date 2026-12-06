@@ -14,6 +14,11 @@
 #include <string.h>
 #include <time.h>
 #include "config.h"
+#include "link.h"
+
+#ifndef RADIO_ON_DEMAND
+#define RADIO_ON_DEMAND 0
+#endif
 
 namespace {
 
@@ -42,6 +47,13 @@ DNSServer gDns;
 bool gAp = false;
 uint32_t gApUntil = 0;
 float gLat = 0, gLon = 0;
+
+// RADIO_ON_DEMAND: the radio is switched off whenever nothing needs it (see config.h).
+volatile bool gRadioWant = false;   // main loop: something on the board needs it now
+bool gRadioOn = true;               // netBegin starts it
+uint32_t gRadioSince = 0, gIdleSince = 0;
+uint32_t gWindowFrom = 0;           // a sync window (clock, weather, webhook) began
+uint32_t gWindowRetryAt = 0;        // a window that couldn't get online: not again before this
 
 // Has to be set after the interface has started, and again after a mode change.
 void applyTxPower(const char* why) {
@@ -303,6 +315,56 @@ void netTask(void*) {
   for (;;) {
     uint32_t now = millis();
     if (reqStop) { vTaskDelay(1000); continue; }
+#if RADIO_ON_DEMAND
+    {
+      // With a network saved, a window opens for the clock (until it's valid), the weather (every
+      // 30 min), a webhook waiting to go, or a sync or new network asked for. Everything else that
+      // needs the radio is in gRadioWant (main loop) or is the setup access point.
+      if (reqSync || reqReconnect) { nextWeather = now; gWindowRetryAt = now; }
+      bool creds = gSettings.ssid[0] != 0;
+      bool needNet = creds && (!gNet.timeOk || (int32_t)(now - nextWeather) >= 0 || gHook != nullptr) &&
+                     (int32_t)(now - gWindowRetryAt) >= 0;
+      bool want = gRadioWant || gAp || reqAp || needNet || reqSync || reqReconnect;
+      if (want) gIdleSince = now;
+      if (needNet && !gWindowFrom) gWindowFrom = now;
+      if (!needNet) gWindowFrom = 0;
+      // A window that hasn't got what it came for in 60 s (no network, no NTP) waits 10 min.
+      if (needNet && gWindowFrom && now - gWindowFrom > 60000) {
+        Serial.println("net: sync window gave up; next try in 10 min");
+        gWindowRetryAt = now + 10 * 60000UL;
+        gWindowFrom = 0;
+        if (gHook) {   // the webhook waits for the next window
+          xSemaphoreTake(gHookLock, portMAX_DELAY);
+          free(gHook);
+          gHook = nullptr;
+          xSemaphoreGive(gHookLock);
+        }
+      }
+      if (!gRadioOn && want) {
+        WiFi.mode(WIFI_STA);
+        WiFi.setSleep(true);
+        applyTxPower("radio on");
+        linkRadioUp();
+        gRadioOn = true;
+        gRadioSince = now;
+        st = IDLE;
+        retryAt = 0;
+        Serial.printf("net: radio on (%s)\n", gRadioWant ? "in use" : gAp || reqAp ? "setup" : "sync");
+      } else if (gRadioOn && !want && now - gIdleSince > 5000 && now - gRadioSince > 8000) {
+        if (mdns) { MDNS.end(); mdns = false; }
+        linkRadioDown();
+        WiFi.disconnect(true, false);
+        WiFi.mode(WIFI_OFF);
+        gRadioOn = false;
+        st = IDLE;
+        xSemaphoreTake(gLock, portMAX_DELAY);
+        if (gNet.wifi == NET_CONNECTING) gNet.wifi = creds ? NET_FAILED : NET_OFF;
+        xSemaphoreGive(gLock);
+        Serial.println("net: radio off");
+      }
+      if (!gRadioOn) { reqSync = false; vTaskDelay(pdMS_TO_TICKS(100)); continue; }
+    }
+#endif
     if (reqAp) { reqAp = false; if (!gAp) startAp(); else gApUntil = now + 10 * 60 * 1000; }
     if (gAp) {
       gDns.processNextRequest();
@@ -406,6 +468,8 @@ void netBegin() {
   WiFi.mode(WIFI_STA);
   WiFi.setSleep(true);  // modem sleep between beacons; needed anyway with BLE running
   applyTxPower("start");
+  gRadioOn = true;
+  gRadioSince = gIdleSince = millis();
   xTaskCreatePinnedToCore(netTask, "net", 8192, nullptr, 1, &gTask, 0);
 }
 
@@ -475,6 +539,9 @@ void netWebhook(const char* json) {
   gHook = copy;
   xSemaphoreGive(gHookLock);
 }
+
+void netRadioWant(bool want) { gRadioWant = want; }
+bool netRadioOn() { return gRadioOn; }
 
 void netShutdown() {
   reqStop = true;

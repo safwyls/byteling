@@ -32,7 +32,6 @@ constexpr int WIN_W = WIN_C1 - WIN_C0 + 1;                   // 368 (244 with ba
 static_assert(WIN_W % 2 == 0 && WIN_C0 % 2 == 0, "window must be even");
 constexpr int STRIP_ROWS = 16;
 constexpr int STRIP_PX = WIN_W * STRIP_ROWS;
-constexpr int NSTRIP = (NH + STRIP_ROWS - 1) / STRIP_ROWS;
 
 spi_device_handle_t sDev = nullptr;
 uint16_t* sBuf[2] = {nullptr, nullptr};
@@ -43,6 +42,12 @@ int sGap = 0;               // first visible panel column (V2: 16)
 int32_t sRowSrc[WIN_W];     // per window column: offset of the game row it shows, or -1 (band)
 uint16_t sColSrc[NH];       // per panel row: the game column it shows
 uint8_t sBright = 0;
+// Power: the panel sleeps (DISPOFF + SLPIN) whenever the brightness is 0, instead of driving a black
+// picture, and a frame only sends the panel columns whose game rows changed since the last one.
+bool sAsleep = false;
+bool sForceFull = true;     // the next push sends everything (start, flip, wake)
+uint32_t sRowHash[gfx::H];  // per game row, what was last sent
+const uint16_t* sLastFb = nullptr;
 
 void csLow() { gpio_set_level((gpio_num_t)PIN_LCD_CS, 0); sCsLow = true; }
 void csHigh() { gpio_set_level((gpio_num_t)PIN_LCD_CS, 1); sCsLow = false; }
@@ -139,12 +144,72 @@ void buildMaps(bool flip) {
   }
 }
 
+uint32_t rowHash(const uint16_t* row) {
+  const uint32_t* w = (const uint32_t*)row;
+  uint32_t h = 2166136261u;
+  for (int i = 0; i < gfx::W / 2; i++) h = (h ^ w[i]) * 16777619u;
+  return h;
+}
+
+// Send panel rows [0, NH) of window columns [k0, k1] (window-relative) from `fb`.
+void sendWindow(const uint16_t* fb, int k0, int k1) {
+  int w = k1 - k0 + 1;
+  int rowsPer = STRIP_PX / w;
+  if (rowsPer > NH) rowsPer = NH;
+  window(WIN_C0 + k0, WIN_C0 + k1, 0, NH - 1);
+  csLow();
+  spi_transaction_t* r;
+  int strip = 0;
+  for (int r0 = 0; r0 < NH; r0 += rowsPer, strip++) {
+    int b = strip & 1;
+    if (sBusy[b]) {  // results come back in order: wait for this buffer's last send
+      spi_device_get_trans_result(sDev, &r, portMAX_DELAY);
+      sBusy[r == &sT[0].base ? 0 : 1] = false;
+      if (sBusy[b]) {
+        spi_device_get_trans_result(sDev, &r, portMAX_DELAY);
+        sBusy[r == &sT[0].base ? 0 : 1] = false;
+      }
+    }
+    int rows = NH - r0 < rowsPer ? NH - r0 : rowsPer;
+    uint16_t* d = sBuf[b];
+    for (int rr = 0; rr < rows; rr++) {
+      const uint16_t* col = fb + sColSrc[r0 + rr];
+      for (int k = k0; k <= k1; k++) {
+        int32_t o = sRowSrc[k];
+        uint16_t v = o < 0 ? 0 : col[o];
+        *d++ = (uint16_t)((v >> 8) | (v << 8));   // the panel wants the high byte first
+      }
+    }
+    queuePixels(b, (size_t)rows * w, strip == 0);
+  }
+  // CS goes high once the last transaction is back (waitAll).
+}
+
 }  // namespace
 
 void lcdBacklight(uint8_t level) {
   if (!sDev || level == sBright) return;
-  sBright = level;
   waitAll();
+  if (level == 0) {
+    cmd1(0x51, 0x00);
+    cmd(0x28);   // DISPOFF
+    cmd(0x10);   // SLPIN: the driver stops scanning the panel
+    sAsleep = true;
+    sBright = 0;
+    return;
+  }
+  if (sAsleep) {
+    cmd(0x11);   // SLPOUT
+    delay(120);
+    sAsleep = false;
+    sForceFull = true;
+    if (sLastFb) {  // the newest frame in before the picture comes back, not the one it slept on
+      lcdPush(sLastFb);
+      waitAll();
+    }
+    cmd(0x29);   // DISPON
+  }
+  sBright = level;
   cmd1(0x51, level);   // AMOLED: brightness is a register (there's no backlight)
 }
 
@@ -152,6 +217,7 @@ void lcdSetFlip(bool flip) {
   if (!sDev) return;
   waitAll();
   buildMaps(flip);
+  sForceFull = true;
 }
 
 void lcdBegin(bool flip) {
@@ -215,41 +281,51 @@ void lcdBegin(bool flip) {
   }
   cmd1(0x36, 0x00);     // MADCTL: plain RGB, no flips (the turn is done in software)
   sBright = 0;
+  sAsleep = false;
+  sForceFull = true;
   buildMaps(flip);
   clearAll();
   cmd(0x29);            // DISPON
   delay(20);
 }
 
+// Only the game rows that changed go out: each is a band of panel columns (the frame is turned),
+// so the window narrows to the columns showing the first to the last changed row. A still frame
+// sends nothing. Hashing the frame costs a couple of ms; sending all of it costs far more.
 void lcdPush(const uint16_t* fb) {
   if (!sDev) return;
-  waitAll();
-  csLow();
-  spi_transaction_t* r;
-  for (int i = 0; i < NSTRIP; i++) {
-    int b = i & 1;
-    if (sBusy[b]) {  // results come back in order: wait for this buffer's last send
-      spi_device_get_trans_result(sDev, &r, portMAX_DELAY);
-      sBusy[r == &sT[0].base ? 0 : 1] = false;
-      if (sBusy[b]) {
-        spi_device_get_trans_result(sDev, &r, portMAX_DELAY);
-        sBusy[r == &sT[0].base ? 0 : 1] = false;
-      }
+  sLastFb = fb;
+  if (sAsleep) return;   // lcdBacklight sends the newest frame as it wakes
+  int y0 = gfx::H, y1 = -1;
+  for (int y = 0; y < gfx::H; y++) {
+    uint32_t h = rowHash(fb + y * gfx::W);
+    if (sForceFull || h != sRowHash[y]) {
+      sRowHash[y] = h;
+      if (y < y0) y0 = y;
+      y1 = y;
     }
-    int r0 = i * STRIP_ROWS;
-    int rows = NH - r0 < STRIP_ROWS ? NH - r0 : STRIP_ROWS;
-    uint16_t* d = sBuf[b];
-    for (int rr = 0; rr < rows; rr++) {
-      const uint16_t* col = fb + sColSrc[r0 + rr];
-      for (int k = 0; k < WIN_W; k++) {
-        int32_t o = sRowSrc[k];
-        uint16_t v = o < 0 ? 0 : col[o];
-        *d++ = (uint16_t)((v >> 8) | (v << 8));   // the panel wants the high byte first
-      }
-    }
-    queuePixels(b, (size_t)rows * WIN_W, i == 0);
   }
-  // CS goes high once the last transaction is back (waitAll).
+  bool full = sForceFull;
+  sForceFull = false;
+  if (y1 < 0) return;
+  int k0 = 0, k1 = WIN_W - 1;
+  if (!full) {
+    // window columns whose game row is in [y0, y1] (the map is monotonic, either way round)
+    k0 = WIN_W;
+    k1 = -1;
+    for (int k = 0; k < WIN_W; k++) {
+      if (sRowSrc[k] < 0) continue;
+      int fy = sRowSrc[k] / gfx::W;
+      if (fy < y0 || fy > y1) continue;
+      if (k < k0) k0 = k;
+      k1 = k;
+    }
+    if (k1 < 0) return;
+    k0 &= ~1;   // these controllers want an even start column and an even width
+    k1 |= 1;
+  }
+  waitAll();
+  sendWindow(fb, k0, k1);
 }
 
 void lcdSleep() {
@@ -257,8 +333,11 @@ void lcdSleep() {
   waitAll();
   cmd1(0x51, 0x00);
   sBright = 0;
-  cmd(0x28);  // DISPOFF
-  cmd(0x10);  // SLPIN
-  delay(120);
+  if (!sAsleep) {
+    cmd(0x28);  // DISPOFF
+    cmd(0x10);  // SLPIN
+    delay(120);
+  }
+  sAsleep = true;
 }
 #endif

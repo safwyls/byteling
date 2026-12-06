@@ -94,7 +94,9 @@ uint32_t gBackupCrc = 0;       // what the latest backup holds
 uint32_t gHistSig = 0;         // past lives already archived (a signature of the newest)
 
 }  // namespace
-#if BOARD_C6
+#if BOARD_C6 || BOARD_AMOLED18
+// Mounted only while used (released 10 s after): on the C6 for its RAM, on the AMOLED-1.8 so the
+// SD host isn't clocking an idle card between the battery log's flushes.
 bool gCardLazy = true;
 #else
 bool gCardLazy = false;

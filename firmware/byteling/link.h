@@ -8,6 +8,9 @@
 #include "host.h"
 
 bool linkBegin();                         // after WiFi is started
+void linkRadioDown();                     // net task: before the Wi-Fi radio goes off
+void linkRadioUp();                       // net task: after it's back on
+bool linkWantsRadio();                    // scanning, a challenge open, or a message just sent
 void linkPoll(World& w, const Pet& pet);  // main loop: deliver messages to the UI, refresh peers
 void linkScan(bool on);
 void linkChallenge(uint32_t uid, const Pet& pet);

@@ -27,6 +27,7 @@ void uiInit(Pet* pet);
 void uiSetTouch(bool on);                        // a touch screen: touch layouts and gestures
 void uiFrame(const Input& in, const World& w);   // update and draw one frame
 bool uiBusy();                                   // in a menu, minigame or animation
+bool uiWantsRadio();                             // a screen that needs the Wi-Fi radio up (RADIO_ON_DEMAND)
 void uiLeaveIdle();                              // close menus/pages left open, so it can sleep
 void uiOfferRestore();                           // backups on the SD card and no saved pet: offer them
 bool uiCallingAttention();                       // the pet is calling (LED, notifications)

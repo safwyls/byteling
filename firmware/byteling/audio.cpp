@@ -5,8 +5,10 @@
 // game runs silent. A task on core 0 mixes up to three effects and one music track into the I2S
 // stream at 16 kHz; with nothing to play for a moment it stops the clocks and the amplifier.
 //
-// Only this file's setup touches I2C (the codec), from setup(), so it never races the touch or PMU
-// reads in the loop. After that the codec is left alone: volume is done in the mixer.
+// Power: the codec's analog side sits on the PMU's ALDO1. After POWER_IDLE_MS without a sound the
+// mixer powers the codec down (pocket-tank's measured sequence: tens of uA) and switches ALDO1 off;
+// the next sound brings both back (~60 ms). Volume is done in the mixer, not the codec. The codec's
+// I2C traffic goes through Arduino's Wire, whose lock the touch, IMU and PMU reads share.
 #include "config.h"
 #if HAS_SPEAKER
 #include <Arduino.h>
@@ -14,6 +16,7 @@
 #include <string.h>
 #include <driver/i2s_std.h>
 #include <esp_partition.h>
+#include "board.h"
 #include "host.h"
 
 namespace {
@@ -23,6 +26,7 @@ constexpr int FRAMES = 256;           // per mixer pass: 16 ms
 constexpr int VOICES = 3;
 constexpr uint32_t IDLE_MS = 300;     // silence this long and the clocks and amplifier go off
 constexpr uint32_t MUSIC_HOLD_MS = 600;   // music stops this long after the game last asked for it
+constexpr uint32_t POWER_IDLE_MS = 10000; // silence this long and the codec and its rail go down too
 
 const char* const SND_NAMES[SND_COUNT] = {
     "move", "select", "back", "eat", "eat2", "refuse", "happy", "sad", "pet", "poop",
@@ -68,6 +72,9 @@ struct Cmd {
 
 i2s_chan_handle_t sTx = nullptr;
 QueueHandle_t sQueue = nullptr;
+SemaphoreHandle_t sCodecLock = nullptr;   // the mixer's power changes vs audioOff() before sleep
+volatile bool sPowered = false;           // codec up and ALDO1 on
+volatile bool sRunning = false;           // the mixer's clocks and amplifier are on
 bool sReady = false;
 volatile uint32_t sMusicAsked = 0;   // millis() of the game's last hostMusic() with a track
 uint8_t sMusicWant = MUS_NONE;       // loop side: last track asked for (to send changes only)
@@ -117,6 +124,49 @@ bool codecBegin() {
   r = rd(0x31);
   wr(0x31, (uint8_t)((r < 0 ? 0 : r) & 0x9F));   // unmute
   return true;
+}
+
+// Everything in the codec down: state machine off and blocks in reset, clocks off, analog down with
+// the references off, DAC down. pocket-tank's sequence for the same codec on the same board, which
+// it measured down to tens of uA (codec_port.c, power_down_regs).
+bool codecDown() {
+  static const uint8_t seq[][2] = {
+      {0x32, 0x00}, {0x17, 0x00}, {0x0E, 0xFF}, {0x12, 0x02}, {0x14, 0x00}, {0x0D, 0xFA},
+      {0x15, 0x00}, {0x37, 0x08}, {0x02, 0x10}, {0x00, 0x00}, {0x00, 0x1F}, {0x01, 0x30},
+      {0x01, 0x00}, {0x45, 0x00}, {0x0D, 0xF8}, {0x02, 0x00},
+  };
+  bool ok = true;
+  for (auto& r : seq) ok &= wr(r[0], r[1]);
+  return ok;
+}
+
+// Rail on, then the codec set up with MCLK running and given a moment to settle (the clocks stop
+// again after; the mixer starts them when it plays).
+void powerUp() {
+  if (sCodecLock) xSemaphoreTake(sCodecLock, portMAX_DELAY);
+  if (!sPowered) {
+    boardAudioRail(true);
+    delay(5);
+    i2s_channel_enable(sTx);
+    codecBegin();
+    static int16_t z[FRAMES * 2];
+    size_t n;
+    for (int i = 0; i < 3; i++) i2s_channel_write(sTx, z, sizeof z, &n, portMAX_DELAY);   // ~50 ms
+    i2s_channel_disable(sTx);
+    sPowered = true;
+  }
+  if (sCodecLock) xSemaphoreGive(sCodecLock);
+}
+
+// Clocks must already be off and the amplifier low.
+void powerDown() {
+  if (sCodecLock) xSemaphoreTake(sCodecLock, portMAX_DELAY);
+  if (sPowered) {
+    codecDown();
+    boardAudioRail(false);
+    sPowered = false;
+  }
+  if (sCodecLock) xSemaphoreGive(sCodecLock);
 }
 
 void mulawTable() {
@@ -213,9 +263,11 @@ void mixerTask(void*) {
   int musFade = 0;   // Q8 gain ramp for music starts and stops
 
   for (;;) {
-    // Commands: wait for one while everything's off, otherwise just take what's there.
+    // Commands: wait for one while everything's off (checking now and then whether the codec can
+    // be powered down), otherwise just take what's there.
+    if (!running && sPowered && millis() - quietSince > POWER_IDLE_MS) powerDown();
     Cmd c;
-    TickType_t wait = running ? 0 : portMAX_DELAY;
+    TickType_t wait = running ? 0 : sPowered ? pdMS_TO_TICKS(500) : portMAX_DELAY;
     while (xQueueReceive(sQueue, &c, wait) == pdTRUE) {
       wait = 0;
       if (c.kind == CMD_SOUND && c.id < SND_COUNT && sSnd[c.id].data) {
@@ -250,17 +302,20 @@ void mixerTask(void*) {
         delay(5);
         i2s_channel_disable(sTx);
         running = false;
+        sRunning = false;
         continue;
       }
     } else {
       quietSince = millis();
-      if (!running) {   // clocks first, a little silence, then the amplifier (no click)
+      if (!running) {   // codec powered, clocks, a little silence, then the amplifier (no click)
+        if (!sPowered) powerUp();
         i2s_channel_enable(sTx);
         memset(out, 0, sizeof out);
         size_t n;
         for (int i = 0; i < 2; i++) i2s_channel_write(sTx, out, sizeof out, &n, portMAX_DELAY);
         digitalWrite(PIN_SPK_EN, HIGH);
         running = true;
+        sRunning = true;
       }
     }
     if (!running) continue;
@@ -301,20 +356,33 @@ void audioBegin() {
   mulawTable();
   if (!loadSounds()) return;
   if (!i2sBegin()) { Serial.println("audio: I2S setup failed"); return; }
+  boardAudioRail(true);
+  delay(5);
   i2s_channel_enable(sTx);   // the codec wants MCLK running while it's set up
   bool ok = codecBegin();
   i2s_channel_disable(sTx);
+  codecDown();               // down until the first sound (it isn't there? the rail goes off anyway)
+  boardAudioRail(false);
   if (!ok) { Serial.println("audio: no ES8311 on I2C"); return; }
   sQueue = xQueueCreate(8, sizeof(Cmd));
-  if (!sQueue) return;
+  sCodecLock = xSemaphoreCreateMutex();
+  if (!sQueue || !sCodecLock) return;
   if (xTaskCreatePinnedToCore(mixerTask, "audio", 3072, nullptr, 5, nullptr, 0) != pdPASS) return;
   sReady = true;
 }
 
-// Before deep sleep: amplifier off now (the task is frozen with the rest of the chip).
+// Before deep sleep: amplifier off, clocks stopped, codec and its rail down. The mixer task is left
+// waiting (the chip sleeps with it).
 void audioOff() {
   if (sReady) { Cmd c{CMD_STOP, 0}; xQueueSend(sQueue, &c, 0); }
   digitalWrite(PIN_SPK_EN, LOW);
+  if (sReady) {
+    // The mixer stops its clocks and the amplifier IDLE_MS after the last sound: wait for that,
+    // rather than pull the channel out from under a write.
+    for (uint32_t t = millis(); sRunning && millis() - t < IDLE_MS + 200;) delay(10);
+    if (!sRunning) powerDown();
+  }
+  boardAudioRail(false);        // also on timer wakes, when audio never started
 }
 
 void hostSound(uint8_t id) {

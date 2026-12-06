@@ -1627,6 +1627,7 @@ void uiInit(Pet* pet) {
 }
 
 bool uiBusy() { return scr != S_HOME && scr != S_DEATH; }
+bool uiWantsRadio() { return scr == S_INFO && wifiInfo; }   // the Wi-Fi screen shows it live
 
 // Nobody's touched it in a while: close screens that would otherwise wait forever (menus, pages,
 // a training meter waiting for a press). Animations, battles and evolving finish on their own.

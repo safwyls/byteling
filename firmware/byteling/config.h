@@ -131,6 +131,21 @@
 // 1C of the cell (0.5C is kinder). 200 mA suits the cell that fits inside the stock case (3.85 x 24
 // x 28 mm, ~250-300 mAh); raise it for a bigger one (e.g. 500 for a 1000 mAh cell).
 #define PMU_CHARGE_MA  200
+// Unused PMU outputs off at boot, and the codec's analog rail (ALDO1) only while sound plays. Set to 0
+// if the panel or the speaker ever stays dead after flashing (then say so: it means a rail map
+// that differs from the one pocket-tank found on this board).
+#define AMO_TRIM_RAILS 1
+// ---- Battery: what the firmware does to stretch a small cell (all on this board only) ------------
+// The Wi-Fi radio is only on while something needs it: the LINK screen, a pending challenge or
+// gift, the web page in use, the Wi-Fi screen, USB power, and short windows to sync the clock and
+// weather (every 30 min while it has a network) or send the webhook. Without it the radio
+// listens all the time for ESP-NOW (tens of mA). Set to 0 for the old always-on behaviour.
+#define RADIO_ON_DEMAND 1
+#define DIM_AFTER_S    12          // idle seconds before the screen dims (it goes off at SCREEN_OFF_S)
+#define DIM_PCT        30          // ...to this share of the brightness setting
+#define IDLE_FRAME_MS  66          // frame time when nothing's being touched or played (15 fps; 33 otherwise)
+#define CPU_IDLE_MHZ   80          // the CPU drops to this between frames (dynamic frequency scaling)
+#define SCREEN_OFF_S   30          // (45 on the other boards) idle seconds before the panel sleeps
 // Speaker: ES8311 codec (I2C 0x18) over I2S, then an amplifier switched by PIN_SPK_EN (audio.cpp).
 #define HAS_SPEAKER    1
 #define ES8311_ADDR    0x18
@@ -207,6 +222,8 @@
 #define SHAKE_G         1.15f      // jolt (g change between samples) that counts as a shake
 
 // ---- Power --------------------------------------------------------------------
+#ifndef SCREEN_OFF_S
 #define SCREEN_OFF_S    45         // idle seconds before the backlight goes off (radios stay on)
+#endif
 #define LOW_BATT_V      3.40f      // below this (not charging) it sleeps: the 3.3 V regulator runs out of headroom
 #define WAKE_CHECK_MIN  10         // in deep sleep, wake this often to update the pet and blink if it calls

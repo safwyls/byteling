@@ -13,5 +13,7 @@ bool netApActive();
 bool netHaveTz();                   // the weather/IP service has told us the UTC offset
 void netWebhook(const char* json);  // queue a POST of this JSON to the webhook URL (if one is set)
 void netShutdown();                 // before deep sleep
+void netRadioWant(bool want);       // RADIO_ON_DEMAND: main loop, every pass: does anything need the radio now?
+bool netRadioOn();
 void netPhoneTime(uint32_t unixUtc, int32_t tz);
 void netPhoneWeather(int code, float tempC, bool isDay, const char* place);

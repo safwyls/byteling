@@ -3,6 +3,7 @@
 #include <Arduino.h>
 #include <Preferences.h>
 #include <esp_heap_caps.h>
+#include <esp_pm.h>
 #include <esp_random.h>
 #include <esp_sleep.h>
 #include <math.h>
@@ -125,6 +126,9 @@ void clockUpdate(float dt) {
 }
 
 BattGauge gauge;          // the battery, filtered (loop() feeds it)
+#if HAS_PMU
+bool gOnUsb = false;      // USB power present (refreshed with the battery reading)
+#endif
 bool gFreshPet = false;   // no pet was saved: a new egg, or one from the card's backups
 
 // ---- persistence ------------------------------------------------------------------
@@ -304,6 +308,30 @@ bool gScreenOn = true;
 uint32_t gLastInput = 0;
 bool gSleepReq = false;
 
+#ifdef CPU_IDLE_MHZ
+// Dynamic frequency scaling: the CPU runs at 240 MHz while there's work and drops to CPU_IDLE_MHZ
+// between frames. The SPI, I2C, I2S and SD drivers and the radios hold the bus clock while they
+// need it. If the core was built without power management, the clock is set by hand instead:
+// CPU_IDLE_MHZ while the screen is off, 240 while it's on.
+bool gDfs = false;
+void powerScalingBegin() {
+  esp_pm_config_t pm = {};
+  pm.max_freq_mhz = 240;
+  pm.min_freq_mhz = CPU_IDLE_MHZ;
+  pm.light_sleep_enable = false;
+  esp_err_t e = esp_pm_configure(&pm);
+  gDfs = e == ESP_OK;
+  if (gDfs) Serial.printf("power: frequency scaling on, 240/%d MHz\n", CPU_IDLE_MHZ);
+  else Serial.printf("power: no frequency scaling in this core (%s): clock set by hand\n", esp_err_to_name(e));
+}
+void cpuForScreen(bool on) {
+  if (gDfs) return;
+  static int cur = 0;
+  int want = on ? 240 : CPU_IDLE_MHZ;
+  if (want != cur) { setCpuFrequencyMhz(want); cur = want; }
+}
+#endif
+
 // What the card's battery log records now; `volts` alone when the gauge isn't running (asleep).
 CardTick cardTick(float volts = -1) {
   CardTick t;
@@ -345,12 +373,17 @@ float readBatteryV() {
   pinMode(PIN_LED_RGB, INPUT);  // the board's pull-up keeps the LED data line idle
 #endif
 #if BOARD_AMOLED18
-  audioOff();
+  setLed(0, 0, 0);
+  audioOff();                   // amplifier, codec and its rail down
   boardSleep();                 // touch controller and panel supply off
 #endif
 #endif
   (void)calling;
   esp_sleep_enable_timer_wakeup(mins * 60ULL * 1000000ULL);
+#if BOARD_AMOLED18
+  Serial.flush();
+  boardSleepPins();             // last: pads held / isolated for the sleep
+#endif
   esp_deep_sleep_start();
 }
 
@@ -706,9 +739,12 @@ void setup() {
 #if BOARD_C6
   c6WakePinsOff();  // in case the last run slept and restarted (see c6WakePinsOff)
 #endif
+#if BOARD_AMOLED18
+  boardWakePins();   // the pads the last sleep held: drivers below claim them again
+#endif
   pinMode(PIN_BOOT, INPUT_PULLUP);
 #if BOARD_AMOLED18
-  boardBegin();   // I2C, panel and touch resets, PMU (the battery reading below needs it)
+  boardBegin();   // I2C, expander (panel left off), PMU (the battery reading below needs it)
 #endif
 #ifdef PIN_STATUS_LED
   pinMode(PIN_STATUS_LED, OUTPUT);
@@ -752,6 +788,12 @@ void setup() {
   if (!gfx::fb) {
     for (;;) { Serial.println("byteling: no memory for the framebuffer (S3: build with PSRAM: OPI)"); setLed(40, 0, 0); delay(300); setLed(0, 0, 0); delay(300); }
   }
+#if BOARD_AMOLED18
+  boardDisplayOn();  // not before: a timer wake (above) never needs the panel
+#endif
+#ifdef CPU_IDLE_MHZ
+  powerScalingBegin();
+#endif
   lcdBegin(gSettings.flip);
 #if HAS_SPEAKER
   audioBegin();
@@ -822,6 +864,7 @@ void loop() {
     gWorld.battV = gauge.volts;
 #if HAS_PMU
     gWorld.battCharging = pmuCharging();   // the charger says so: no need to guess from the voltage
+    gOnUsb = pmuUsb();
 #else
     gWorld.battCharging = gauge.charging;
 #endif
@@ -831,6 +874,10 @@ void loop() {
   webPoll();
   blePoll();
   tickPet();
+#if RADIO_ON_DEMAND
+  // On USB it stays up (the web page reachable, as before); on the battery, only while it's used.
+  netRadioWant(gOnUsb || linkWantsRadio() || webRecentlyUsed(120000) || uiWantsRadio());
+#endif
 
   bool anyInput = false;
   Input in = readInput(now, anyInput);
@@ -893,7 +940,19 @@ void loop() {
     uiFrame(in, gWorld);
     lcdPush(gfx::fb);
   }
+#ifdef CPU_IDLE_MHZ
+  cpuForScreen(gScreenOn);
+#endif
   float target = gScreenOn ? gSettings.bright : 0;
+#ifdef DIM_AFTER_S
+  // Left alone on the home screen it dims first (an AMOLED's draw follows its brightness), then
+  // goes off at SCREEN_OFF_S. Any input brings it straight back.
+  if (gScreenOn && now - gLastInput > DIM_AFTER_S * 1000UL && !uiBusy()) {
+    float dim = gSettings.bright * DIM_PCT / 100.f;
+    target = dim < 16 ? (gSettings.bright < 16 ? gSettings.bright : 16) : dim;
+  }
+  if (gScreenOn && target > gBacklight + 1 && now - gLastInput < 200) gBacklight = target;   // undim at once
+#endif
   gBacklight += (target - gBacklight) * fminf(1.f, dt * 6.f);
   if (fabsf(target - gBacklight) < 1) gBacklight = target;
   lcdBacklight((uint8_t)gBacklight);
@@ -951,5 +1010,10 @@ void loop() {
 
   uint32_t spent = millis() - now;
   uint32_t frame = gScreenOn ? 33 : 100;
+#ifdef IDLE_FRAME_MS
+  // Nothing being touched or played: the pet idles at a lower frame rate (the UI runs on time, not
+  // frames, so only smoothness changes).
+  if (gScreenOn && now - gLastInput > 4000 && !uiBusy()) frame = IDLE_FRAME_MS;
+#endif
   if (spent < frame) delay(frame - spent);
 }

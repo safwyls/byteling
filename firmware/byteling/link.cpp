@@ -4,9 +4,15 @@
 #include <esp_now.h>
 #include <esp_wifi.h>
 #include <freertos/queue.h>
+#include <freertos/semphr.h>
 #include <string.h>
 #include "ble.h"
+#include "config.h"
 #include "ui.h"
+
+#ifndef RADIO_ON_DEMAND
+#define RADIO_ON_DEMAND 0
+#endif
 
 namespace {
 
@@ -33,6 +39,21 @@ uint32_t gOutTo = 0, gOutSeed = 0, gOutAt = 0;
 Msg gIn;
 bool gInPending = false;
 uint32_t gPhoneUid = 0;  // the phone on BLE, while it's listed (challenges and gifts go to it there)
+#if RADIO_ON_DEMAND
+uint32_t gLastSendMs = 0;  // a send just queued keeps the radio up a moment longer
+// ESP-NOW goes down and up with the Wi-Fi radio on boards that switch it off when idle (net.cpp):
+// the net task does that, the main loop sends, so the two take this lock. Other boards (the C6's
+// RAM) don't carry it.
+SemaphoreHandle_t gRadioLock = nullptr;
+// A message sent while the radio was off waits here (one slot) and goes once it's back.
+Msg gPend;
+uint32_t gPendAt = 0;
+void radioLock() { if (gRadioLock) xSemaphoreTake(gRadioLock, portMAX_DELAY); }
+void radioUnlock() { if (gRadioLock) xSemaphoreGive(gRadioLock); }
+#else
+void radioLock() {}
+void radioUnlock() {}
+#endif
 
 #if ESP_ARDUINO_VERSION_MAJOR >= 3
 void onRecv(const esp_now_recv_info_t*, const uint8_t* data, int len) {
@@ -59,7 +80,7 @@ Fighter me(const Pet& p) {
 }
 
 void send(MsgType t, uint32_t to, const Pet& p, uint32_t seed = 0, uint8_t item = 0) {
-  if (!gOk) return;
+  if (!gRx) return;   // linkBegin never ran (or failed before the queue)
   Msg m;
   memset(&m, 0, sizeof m);
   m.magic = LINK_MAGIC;
@@ -70,7 +91,27 @@ void send(MsgType t, uint32_t to, const Pet& p, uint32_t seed = 0, uint8_t item 
   m.to = to;
   m.seed = seed;
   m.f = me(p);
-  esp_now_send(BCAST, (const uint8_t*)&m, sizeof m);
+#if RADIO_ON_DEMAND
+  gLastSendMs = millis() | 1;
+#endif
+  radioLock();
+  if (gOk) esp_now_send(BCAST, (const uint8_t*)&m, sizeof m);
+#if RADIO_ON_DEMAND
+  else { gPend = m; gPendAt = millis() | 1; }
+#endif
+  radioUnlock();
+}
+
+bool espNowUp() {
+  if (esp_now_init() != ESP_OK) return false;
+  esp_now_register_recv_cb(onRecv);
+  esp_now_peer_info_t peer;
+  memset(&peer, 0, sizeof peer);
+  memcpy(peer.peer_addr, BCAST, 6);
+  peer.channel = 0;  // whatever channel the radio is on
+  peer.ifidx = WIFI_IF_STA;
+  peer.encrypt = false;
+  return esp_now_add_peer(&peer) == ESP_OK;
 }
 
 // To the phone over BLE instead of ESP-NOW. Names are plain (nick or species), but escape anyway.
@@ -114,16 +155,34 @@ bool linkBegin() {
   WiFi.macAddress(mac);
   gUid = ((uint32_t)mac[2] << 24) | ((uint32_t)mac[3] << 16) | ((uint32_t)mac[4] << 8) | mac[5];
   gRx = xQueueCreate(8, sizeof(Msg));
-  if (esp_now_init() != ESP_OK) return false;
-  esp_now_register_recv_cb(onRecv);
-  esp_now_peer_info_t peer;
-  memset(&peer, 0, sizeof peer);
-  memcpy(peer.peer_addr, BCAST, 6);
-  peer.channel = 0;  // whatever channel the radio is on
-  peer.ifidx = WIFI_IF_STA;
-  peer.encrypt = false;
-  gOk = esp_now_add_peer(&peer) == ESP_OK;
+#if RADIO_ON_DEMAND
+  gRadioLock = xSemaphoreCreateMutex();
+#endif
+  gOk = espNowUp();
   return gOk;
+}
+
+// Net task, around switching the Wi-Fi radio off and on (RADIO_ON_DEMAND).
+void linkRadioDown() {
+  radioLock();
+  if (gOk) esp_now_deinit();
+  gOk = false;
+  radioUnlock();
+}
+void linkRadioUp() {
+  radioLock();
+  if (!gOk) gOk = espNowUp();
+  radioUnlock();
+}
+
+// Anything that needs to hear or reach another board: looking for them, a challenge either way,
+// or a message just sent (it's queued, not out yet). Battles themselves run on each board.
+bool linkWantsRadio() {
+#if RADIO_ON_DEMAND
+  return gScan || gOutTo || gInPending || gPendAt || (gLastSendMs && millis() - gLastSendMs < 3000);
+#else
+  return true;   // this board's radio is always on
+#endif
 }
 
 void linkScan(bool on) {
@@ -188,6 +247,14 @@ bool linkGift(uint32_t uid, uint8_t item, const Pet& pet) {
 
 void linkPoll(World& w, const Pet& pet) {
   uint32_t now = millis();
+#if RADIO_ON_DEMAND
+  if (gPendAt) {   // held while the radio came up
+    radioLock();
+    if (gOk) { esp_now_send(BCAST, (const uint8_t*)&gPend, sizeof gPend); gPendAt = 0; gLastSendMs = now | 1; }
+    else if (now - gPendAt > 10000) gPendAt = 0;   // it never came up: drop it (the UI times out too)
+    radioUnlock();
+  }
+#endif
   if (gOk && gScan && now - gLastHello > 1000) {
     send(M_HELLO, 0, pet);
     gLastHello = now;

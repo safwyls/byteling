@@ -1,4 +1,5 @@
-// Minimal QMI8658 driver: accelerometer +/-8 g and gyro +/-512 dps at ~250 Hz.
+// Minimal QMI8658 driver: accelerometer +/-8 g at ~250 Hz. The gyro is configured but left off:
+// nothing reads it, and accelerometer-only mode draws roughly a third of what both do.
 #include <Arduino.h>
 #include <Wire.h>
 #include "config.h"
@@ -48,7 +49,16 @@ static bool probe(uint8_t addr) {
 
 bool imuBegin() {
   Wire.begin(PIN_IMU_SDA, PIN_IMU_SCL, 400000);
-  if (!probe(IMU_ADDR) && !probe(IMU_ADDR_ALT)) return false;
+  // After imuStandby the chip's oscillator is off and the first access can be NACKed: turn it back on
+  // (blind, both addresses) and try a few times.
+  bool found = false;
+  for (int attempt = 0; attempt < 3 && !found; attempt++) {
+    const uint8_t addrs[2] = {IMU_ADDR, IMU_ADDR_ALT};
+    for (uint8_t a : addrs) { sAddr = a; wr(REG_CTRL1, 0x40); }
+    delay(attempt ? 10 : 2);
+    found = probe(IMU_ADDR) || probe(IMU_ADDR_ALT);
+  }
+  if (!found) return false;
 
   wr(REG_RESET, 0xB0);  // soft reset
   delay(20);
@@ -59,7 +69,7 @@ bool imuBegin() {
   wr(REG_CTRL2, (0x02 << 4) | 0x05);                // +/-8 g, ~250 Hz
   wr(REG_CTRL3, (0x05 << 4) | 0x05);                // +/-512 dps, ~250 Hz
   wr(REG_CTRL5, 0x00);                              // filtering is done in software
-  wr(REG_CTRL7, 0x43);                              // accel + gyro (same value as Waveshare's demo)
+  wr(REG_CTRL7, 0x01);                              // accelerometer only (0x43 would add the gyro)
   delay(20);
   return true;
 }
@@ -76,7 +86,13 @@ bool imuRead(float acc[3], float gyro[3]) {
 
 uint8_t imuAddress() { return sAddr; }
 
-void imuStandby() { wr(REG_CTRL7, 0x00); }
+// Sensors off, then the oscillator too (CTRL1 bit 0, "sensor disable"): about 20 uA instead of ~50.
+void imuStandby() {
+  wr(REG_CTRL7, 0x00);
+  uint8_t ctrl1 = 0x40;
+  rd(REG_CTRL1, &ctrl1, 1);
+  wr(REG_CTRL1, (uint8_t)(ctrl1 | 0x01));
+}
 
 // Wake-on-motion: accelerometer only, in low-power mode, and INT1 goes high (from low) when it
 // moves more than `mg` on any axis. Afterwards the IMU gives no data until imuBegin again.

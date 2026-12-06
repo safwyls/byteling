@@ -84,6 +84,19 @@ What's different on this board:
   do. It charges at `PMU_CHARGE_MA` (`config.h`, written at every boot): 200 mA, which suits the
   ~3.85 x 24 x 28 mm cell that fits inside the stock case. Raise it for a bigger cell, keeping it at
   or under 1C. The connector is MX1.25 2-pin: check the polarity of any cell from elsewhere.
+- **Battery life** (the settings are under "Battery" in `config.h`, this board only):
+  - *Asleep:* the board sleeps with every pad isolated except the held amplifier, I2S and LED lines.
+    The panel, touch, codec (and its ALDO1 rail) and IMU are all powered down; unused PMU rails are
+    off from boot. A timer wake to update the pet doesn't power the panel at all.
+  - *Wi-Fi:* the radio only runs while something needs it: the LINK screen or a challenge, the Wi-Fi
+    screen, the web page in use, USB power, or a short window every 30 min (with a saved network)
+    for the clock and weather. A webhook waits for the next window. On USB it stays on, as before.
+  - *Screen:* it dims to 30% after 12 s untouched on the home screen and turns off at 30 s, where the
+    panel sleeps rather than showing black. Idle, the pet runs at 15 fps, and a frame only sends the
+    panel columns that changed. The CPU drops to 80 MHz between frames.
+  - *Sound:* the codec and its rail power down 10 s after the last sound; music keeps them up.
+  - *Your settings:* brightness, music, and *Settings > Sleep* (how long it stays awake with the
+    screen off) are the biggest knobs left. A card in the slot draws a little even while unused.
 - **Speaker.** Sound effects for the game's events (menus, eating, cleaning, training, battles,
   calls, hatching, evolving) and optional looping chiptunes on the home screen, in training and in
   battles. *Settings > Sound* is off, quiet (the default), medium or loud; *Settings > Music* is off by
