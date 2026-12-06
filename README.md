@@ -99,9 +99,11 @@ What's different on this board:
     screen off) are the biggest knobs left. A card in the slot draws a little even while unused.
 - **Speaker.** Sound effects for the game's events (menus, eating, cleaning, training, battles,
   calls, hatching, evolving) and optional looping chiptunes on the home screen, in training and in
-  battles. *Settings > Sound* is off, quiet (the default), medium or loud; *Settings > Music* is off by
-  default. The sounds aren't in the app: they're a separate 2.5 MB image in the second app slot,
-  which this firmware doesn't use because it has no OTA updates. Flash it once:
+  battles. *Settings > Sound* is off, quiet (the default), medium or loud; *Settings > Music* is off
+  (the default), on, or battles (the battle track in battles only). The sounds aren't in the app:
+  they're a separate 2.6 MB image in the second app slot, which this firmware doesn't use because it
+  has no OTA updates. Flash it once (and again when the sounds change; an older image just leaves
+  the newer sounds silent):
 
       esptool --chip esp32s3 write-flash 0x310000 byteling-amoled18-sounds.bin
 

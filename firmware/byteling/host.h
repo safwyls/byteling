@@ -30,7 +30,7 @@ struct Settings {
   uint8_t tiltOff;      // touch boards: tilting doesn't move the cursor (0 = it does, as without touch)
   int16_t battCal;      // this board's battery reading correction, in 0.01% (the ADC and divider vary)
   // ---- 268 bytes up to here.
-  uint8_t music;        // boards with a speaker: music on the home screen, in games and battles
+  uint8_t music;        // boards with a speaker: 0 off, 1 everywhere (home, games, battles), 2 battles only
 };
 inline float battCalGain(const Settings& s) { return 1.f + s.battCal / 10000.f; }
 
@@ -38,9 +38,12 @@ inline float battCalGain(const Settings& s) { return 1.f + s.battCal / 10000.f; 
 // which do nothing. Names match sounds/sounds.txt.
 enum SoundId : uint8_t {
   SND_MOVE, SND_SELECT, SND_BACK, SND_EAT, SND_EAT2, SND_REFUSE, SND_HAPPY, SND_SAD, SND_PET, SND_POOP,
-  SND_CLEAN, SND_HEAL, SND_LIGHTS_OFF, SND_LIGHTS_ON, SND_CALL, SND_GIFT, SND_SHOT, SND_HIT, SND_TRAIN_HIT,
-  SND_MISS, SND_SHAKE, SND_WIN, SND_LOSE, SND_LINK, SND_HATCH, SND_EVOLVE, SND_DEATH, SND_COUNT
+  SND_CLEAN, SND_HEAL, SND_LIGHTS_OFF, SND_LIGHTS_ON, SND_CALL, SND_GIFT, SND_SHOT, SND_TRAIN_HIT,
+  SND_MISS, SND_SHAKE, SND_WIN, SND_LOSE, SND_LINK, SND_HATCH, SND_EVOLVE, SND_DEATH,
+  // battles (SND_SHOT is training's; a battle has its own set)
+  SND_VS, SND_CHARGE, SND_BSHOT, SND_BHIT, SND_HURT, SND_BMISS, SND_KO, SND_COUNT
 };
+enum : uint8_t { MUSIC_OFF, MUSIC_ON, MUSIC_BATTLES };   // Settings::music
 enum MusicId : uint8_t { MUS_NONE, MUS_HOME, MUS_GAME, MUS_BATTLE, MUS_COUNT };
 void hostSound(uint8_t id);   // play once (if sound is on)
 void hostMusic(uint8_t id);   // the music wanted now: ask every frame; it stops soon after the asking does
@@ -97,6 +100,7 @@ void hostLinkScan(bool on);              // advertise / listen for nearby Byteli
 void hostLinkChallenge(uint32_t uid);
 void hostLinkAnswer(bool accept);        // reply to an incoming challenge
 bool hostLinkGift(uint32_t uid, uint8_t item);  // false: gift on cooldown
+bool hostGiftConfirms();   // true: hostLinkGift's result comes later, through uiGiftDelivered
 // A phone connected over BLE takes part in LINK through commands (api.h "peer", "linkanswer").
 // Boards without that bridge get the defaults in api.cpp, which say no.
 bool hostPhonePeer(uint32_t uid, const Fighter& f, uint8_t stage);  // it's on its LINK screen

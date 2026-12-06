@@ -254,9 +254,12 @@ bool apiSet(const char* k, const char* v, bool& wifi) {
       x = b;
     }
     s.sound = (uint8_t)x;
-  } else if (!strcmp(k, "music")) {
-    if (!parseBool(v, b)) return false;
-    s.music = b;
+  } else if (!strcmp(k, "music")) {   // 0 off, 1 on, 2 battles only (true/false still work)
+    if (!parseInt(v, 0, 2, x)) {
+      if (!parseBool(v, b)) return false;
+      x = b;
+    }
+    s.music = (uint8_t)x;
   } else if (!strcmp(k, "ssid")) {
     if (strlen(v) >= sizeof s.ssid) return false;
     copyStr(s.ssid, sizeof s.ssid, v);
@@ -274,6 +277,7 @@ bool apiSet(const char* k, const char* v, bool& wifi) {
 __attribute__((weak)) bool hostLedFlash(int) { return false; }
 __attribute__((weak)) int hostCardCommand(const char*, const char*, char*, size_t) { return -1; }
 __attribute__((weak)) bool hostPhonePeer(uint32_t, const Fighter&, uint8_t) { return false; }
+__attribute__((weak)) bool hostGiftConfirms() { return false; }
 __attribute__((weak)) bool hostPhoneAnswer(bool, uint32_t, const Fighter&) { return false; }
 
 // A fighter from a phone's numbers, clamped to what a real pet can have.

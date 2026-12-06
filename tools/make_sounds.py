@@ -42,14 +42,18 @@ def read_list():
         if not line:
             continue
         name, rest = line.split(None, 1)
-        gain = 0.0
+        gain = drive = 0.0
+        if " drive=" in rest:
+            rest, d = rest.rsplit(" drive=", 1)
+            drive = float(d)
         if " gain=" in rest:
             rest, g = rest.rsplit(" gain=", 1)
             gain = float(g)
-        files = [f.strip() for f in rest.split(" + ")]
+        # "a + b" plays b after a; "a & b" plays them together (layered from the start).
+        files = [[f.strip() for f in part.split(" & ")] for part in rest.split(" + ")]
         if len(name) > 15:
             sys.exit(f"{name}: names are at most 15 characters")
-        rows.append((name, files, gain))
+        rows.append((name, files, gain, drive))
     return rows
 
 
@@ -106,15 +110,25 @@ def level(x, rms_db, peak_db=-1.0):
     return x * g
 
 
-def cut(packs):
+def layer(xs):
+    # Mixed from the start, each at the level it has in its pack.
+    out = np.zeros(max(len(x) for x in xs))
+    for x in xs:
+        out[:len(x)] += x
+    return out
+
+
+def cut(packs, only=None):
     if not shutil.which("ffmpeg"):
         sys.exit("--packs needs ffmpeg on the PATH")
     os.makedirs(SRC, exist_ok=True)
-    for name, files, gain in read_list():
+    for name, files, gain, drive in read_list():
+        if only and name not in only:
+            continue
         music = name.startswith("mus_")
         parts = []
-        for f in files:
-            x = decode(find(packs, f))
+        for group in files:
+            x = layer([decode(find(packs, f)) for f in group])
             if not music:
                 x = trim(highpass(x))
             parts.append(x)
@@ -126,7 +140,13 @@ def cut(packs):
             x = highpass(np.concatenate([x[-run_in:], x]))[run_in:]
             x = level(x, -17.0)   # under the effects
         else:
-            x = level(x, -15.0)
+            if drive:
+                # Soft saturation: the peaks come down and the body comes up, so a short hit sounds
+                # bigger on the little speaker at the same peak level.
+                k = 10 ** (drive / 20)
+                x = np.tanh(x / np.abs(x).max() * k) / np.tanh(k)
+            x = level(x, -15.0 + gain)   # a gain is a louder target, still under the peak limit
+            gain = 0.0
         x *= 10 ** (gain / 20)
         pcm = np.clip(np.round(x * 32767), -32768, 32767).astype("<i2")
         with wave.open(os.path.join(SRC, name + ".wav"), "wb") as w:
@@ -134,7 +154,7 @@ def cut(packs):
             w.setsampwidth(2)
             w.setframerate(RATE)
             w.writeframes(pcm.tobytes())
-        print(f"{name:12s} {len(pcm) / RATE:6.2f}s  {' + '.join(files)}")
+        print(f"{name:12s} {len(pcm) / RATE:6.2f}s  {' + '.join(' & '.join(g) for g in files)}")
 
 
 # ---- --image: pack sounds/src ------------------------------------------------------------------
@@ -160,7 +180,7 @@ def build_image(out_path):
     datas, entries = [], []
     hdr_len = 32 + 32 * len(rows)
     off = hdr_len
-    for name, _, _ in rows:
+    for name, _, _, _ in rows:
         path = os.path.join(SRC, name + ".wav")
         with wave.open(path) as w:
             if w.getnchannels() != 1 or w.getsampwidth() != 2 or w.getframerate() != RATE:
@@ -193,11 +213,12 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--packs", help="folder with the unzipped sound packs")
     ap.add_argument("--image", help="write the board's sounds image here")
+    ap.add_argument("--only", help="with --packs: cut just these sounds (comma-separated names)")
     a = ap.parse_args()
     if not a.packs and not a.image:
         ap.error("give --packs and/or --image")
     if a.packs:
-        cut(a.packs)
+        cut(a.packs, set(a.only.split(",")) if a.only else None)
     if a.image:
         build_image(a.image)
 

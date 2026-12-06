@@ -30,8 +30,10 @@ constexpr uint32_t POWER_IDLE_MS = 10000; // silence this long and the codec and
 
 const char* const SND_NAMES[SND_COUNT] = {
     "move", "select", "back", "eat", "eat2", "refuse", "happy", "sad", "pet", "poop",
-    "clean", "heal", "lightsoff", "lightson", "call", "gift", "shot", "hit", "trainhit",
-    "miss", "shake", "win", "lose", "link", "hatch", "evolve", "death"};
+    "clean", "heal", "lightsoff", "lightson", "call", "gift", "shot", "trainhit",
+    "miss", "shake", "win", "lose", "link", "hatch", "evolve", "death",
+    "vs", "charge", "bshot", "bhit", "hurt", "bmiss", "ko"};
+static_assert(sizeof(SND_NAMES) / sizeof(SND_NAMES[0]) == SND_COUNT, "one name per SoundId");
 const char* const MUS_NAMES[MUS_COUNT] = {"", "mus_home", "mus_game", "mus_battle"};
 
 struct __attribute__((packed)) BlobHead {
@@ -261,6 +263,7 @@ void mixerTask(void*) {
   bool running = false;
   uint32_t quietSince = millis();
   int musFade = 0;   // Q8 gain ramp for music starts and stops
+  int duck = 256;    // Q8 music gain under the effects: down fast while one plays, back up slowly
 
   for (;;) {
     // Commands: wait for one while everything's off (checking now and then whether the codec can
@@ -330,11 +333,16 @@ void mixerTask(void*) {
       x.pos += n;
       if (x.pos >= x.clip->samples) x.clip = nullptr;
     }
+    // Music ducks ~7 dB while an effect plays (~80 ms down, ~0.25 s back), so hits cut through it.
+    bool fx = v[0].clip || v[1].clip || v[2].clip;
+    int duckTo = fx ? 115 : 256;
+    duck += duckTo < duck ? (duckTo - duck) / 2 : (duck < 256 ? 10 : 0);
+    if (duck > 256) duck = 256;
     if (mus.clip) {   // mu-law, looped, under the effects (about 0.6 of them) with a short fade in
       const uint8_t* s = mus.clip->data;
       for (int i = 0; i < FRAMES; i++) {
         if (musFade < 256) musFade++;
-        acc[i] += (sMulaw[s[mus.pos]] * 154 / 256) * musFade / 256;
+        acc[i] += (sMulaw[s[mus.pos]] * 154 / 256) * musFade / 256 * duck / 256;
         if (++mus.pos >= mus.clip->samples) mus.pos = 0;
       }
     }

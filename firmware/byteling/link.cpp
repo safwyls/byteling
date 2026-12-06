@@ -17,11 +17,14 @@
 namespace {
 
 constexpr uint32_t LINK_MAGIC = 0x4C4E4B31u;  // "LNK1"
-enum MsgType : uint8_t { M_HELLO = 1, M_CHALLENGE, M_ACCEPT, M_DECLINE, M_GIFT };
+enum MsgType : uint8_t { M_HELLO = 1, M_CHALLENGE, M_ACCEPT, M_DECLINE, M_GIFT, M_GIFT_ACK };
+// Protocol version, in what older firmware sent as padding (always 0 there). 1: gifts carry an id
+// in `seed`, are acknowledged (M_GIFT_ACK) and resent until they are.
+constexpr uint8_t LINK_VER = 1;
 
 struct __attribute__((packed)) Msg {
   uint32_t magic;
-  uint8_t type, stage, item, _pad;
+  uint8_t type, stage, item, ver;
   uint32_t from, to;
   uint32_t seed;
   Fighter f;
@@ -33,7 +36,23 @@ uint32_t gUid = 0;
 bool gOk = false, gScan = false;
 uint32_t gLastHello = 0;
 LinkPeer gPeers[LINK_PEERS];
+uint8_t gPeerVer[LINK_PEERS];   // each peer's protocol version (0: firmware from before acks)
 int gPeerCount = 0;
+
+// A gift on its way: resent every GIFT_RESEND_MS until the other board acknowledges it, for up to
+// GIFT_TRIES sends. Only a delivered gift starts the 20-minute wait. The result goes to the UI from
+// linkPoll (uiGiftDelivered).
+constexpr uint32_t GIFT_RESEND_MS = 400;
+constexpr int GIFT_TRIES = 10;
+struct {
+  uint32_t to, id, at;
+  uint8_t item, tries;
+  int8_t result;   // -1 none to report, 0 failed, 1 delivered
+} gGift = {0, 0, 0, 0, 0, -1};
+uint32_t gGiftLast = 0;   // when the last delivered gift went (0: none yet)
+// Gifts received lately (from, id): a resend of one already counted is acknowledged, not counted.
+struct { uint32_t from, id; } gGiftSeen[4];
+uint8_t gGiftSeenNext = 0;
 // A challenge we sent (waiting for an answer) or received (waiting for the player).
 uint32_t gOutTo = 0, gOutSeed = 0, gOutAt = 0;
 Msg gIn;
@@ -87,6 +106,7 @@ void send(MsgType t, uint32_t to, const Pet& p, uint32_t seed = 0, uint8_t item 
   m.type = t;
   m.stage = petSpecies(p).stage;
   m.item = item;
+  m.ver = LINK_VER;
   m.from = gUid;
   m.to = to;
   m.seed = seed;
@@ -144,6 +164,13 @@ void notePeer(const Msg& m) {
   gPeers[i].f.name[sizeof gPeers[i].f.name - 1] = 0;
   gPeers[i].stage = m.stage;
   gPeers[i].seenMs = millis();
+  gPeerVer[i] = m.ver;
+}
+
+int peerVer(uint32_t uid) {
+  for (int i = 0; i < gPeerCount; i++)
+    if (gPeers[i].uid == uid) return gPeerVer[i];
+  return 0;
 }
 
 }  // namespace
@@ -179,7 +206,7 @@ void linkRadioUp() {
 // or a message just sent (it's queued, not out yet). Battles themselves run on each board.
 bool linkWantsRadio() {
 #if RADIO_ON_DEMAND
-  return gScan || gOutTo || gInPending || gPendAt || (gLastSendMs && millis() - gLastSendMs < 3000);
+  return gScan || gOutTo || gInPending || gPendAt || gGift.to || (gLastSendMs && millis() - gLastSendMs < 3000);
 #else
   return true;   // this board's radio is always on
 #endif
@@ -234,19 +261,50 @@ void linkAnswer(bool accept, const Pet& pet) {
 
 bool linkGift(uint32_t uid, uint8_t item, const Pet& pet) {
   // Gifts are free to give, one every 20 minutes, so friends can always help each other
-  // out without it becoming an endless supply of pills.
-  static uint32_t last = 0;
-  static bool any = false;
-  if (any && millis() - last < 20 * 60000UL) return false;
-  any = true;
-  last = millis();
-  if (uid && uid == gPhoneUid) sendPhone("gift", pet, 0, item);
-  else send(M_GIFT, uid, pet, 0, item);
+  // out without it becoming an endless supply of pills. The 20 minutes start when one arrives.
+  uint32_t now = millis();
+  if (gGiftLast && now - gGiftLast < 20 * 60000UL) return false;
+  if (gGift.to) return false;   // one on its way already
+  if (uid && uid == gPhoneUid) {   // over Bluetooth to the phone: it gets there
+    sendPhone("gift", pet, 0, item);
+    gGiftLast = now | 1;
+    gGift.result = 1;
+    return true;
+  }
+  if (peerVer(uid) < 1) {   // older firmware: it can't acknowledge, so one send, as before
+    send(M_GIFT, uid, pet, 0, item);
+    gGiftLast = now | 1;
+    gGift.result = 1;
+    return true;
+  }
+  gGift.to = uid;
+  gGift.id = esp_random() | 1;
+  gGift.item = item;
+  gGift.tries = 1;
+  gGift.at = now;
+  gGift.result = -1;
+  send(M_GIFT, uid, pet, gGift.id, item);
   return true;
 }
 
 void linkPoll(World& w, const Pet& pet) {
   uint32_t now = millis();
+  if (gGift.to && now - gGift.at >= GIFT_RESEND_MS) {   // not acknowledged yet
+    if (gGift.tries >= GIFT_TRIES) {
+      Serial.printf("link: gift to %08lx not acknowledged\n", (unsigned long)gGift.to);
+      gGift.to = 0;
+      gGift.result = 0;
+    } else {
+      gGift.tries++;
+      gGift.at = now;
+      send(M_GIFT, gGift.to, pet, gGift.id, gGift.item);
+    }
+  }
+  if (gGift.result >= 0) {   // after hostLinkGift has returned, so the UI is waiting for it
+    bool ok = gGift.result == 1;
+    gGift.result = -1;
+    uiGiftDelivered(ok);
+  }
 #if RADIO_ON_DEMAND
   if (gPendAt) {   // held while the radio came up
     radioLock();
@@ -288,15 +346,31 @@ void linkPoll(World& w, const Pet& pet) {
       case M_DECLINE:
         if (m.from == gOutTo) { gOutTo = 0; uiLinkDeclined(); }
         break;
-      case M_GIFT:
-        if (m.item < ITEM_COUNT) uiGiftReceived(m.f.name, m.item);
+      case M_GIFT: {
+        if (m.item >= ITEM_COUNT) break;
+        bool seen = false;
+        if (m.seed)   // an id (version 1): resends of a gift already counted aren't counted again
+          for (auto& g : gGiftSeen) seen |= g.from == m.from && g.id == m.seed;
+        if (!seen) {
+          if (m.seed) { gGiftSeen[gGiftSeenNext] = {m.from, m.seed}; gGiftSeenNext = (gGiftSeenNext + 1) % 4; }
+          uiGiftReceived(m.f.name, m.item);
+        }
+        if (m.seed) send(M_GIFT_ACK, m.from, pet, m.seed);   // every time: the last ack may have been lost
+        break;
+      }
+      case M_GIFT_ACK:
+        if (gGift.to && m.from == gGift.to && m.seed == gGift.id) {
+          gGift.to = 0;
+          gGift.result = 1;
+          gGiftLast = now | 1;
+        }
         break;
     }
   }
   if (gOutTo && now - gOutAt > 16000) gOutTo = 0;  // the UI has its own timeout
   // Forget peers we haven't heard from in a while.
   for (int i = 0; i < gPeerCount;)
-    if (now - gPeers[i].seenMs > 6000) gPeers[i] = gPeers[--gPeerCount];
+    if (now - gPeers[i].seenMs > 6000) { --gPeerCount; gPeers[i] = gPeers[gPeerCount]; gPeerVer[i] = gPeerVer[gPeerCount]; }
     else i++;
   w.peerCount = gPeerCount;
   memcpy(w.peers, gPeers, sizeof gPeers);

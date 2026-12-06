@@ -1,10 +1,11 @@
 # Byteling sounds (AMOLED-1.8 speaker): which source file each game sound is cut from.
 #
-#   name  file [+ file ...]  [gain=dB]
+#   name  file [+ file ...] [& file ...]  [gain=dB] [drive=dB]
 #
 # Files are looked up by name anywhere under the folder given to tools/make_sounds.py --packs
-# (the unzipped packs listed in SOURCES.md, all CC0). "+" joins files end to end. Names must
-# match sound.cpp; mus_* are music loops (kept whole, stored as IMA ADPCM), the rest are effects
+# (the unzipped packs listed in SOURCES.md, all CC0). "+" joins files end to end; "&" layers them
+# (played together from the start). gain raises the loudness target (the peak limit still holds);
+# drive saturates first, so short hits sound bigger at the same peak. Names must match audio.cpp; mus_* are music loops (kept whole, stored as IMA ADPCM), the rest are effects
 # (trimmed, 16-bit). Change a line, run make_sounds.py again, then flash the new sounds image.
 
 # menus
@@ -27,14 +28,22 @@ lightson    highUp.ogg
 call        jingles_NES13.ogg
 gift        sfx_coin_double2.wav
 
-# training and battles
+# training
 shot        sfx_wpn_laser2.wav
-hit         sfx_damage_hit1.wav       gain=3
 trainhit    powerUp9.ogg
 miss        sfx_sounds_error2.wav
 shake       sfx_sounds_Blip1.wav
-win         jingles_NES03.ogg
-lose        jingles_NES11.ogg
+
+# battles
+vs          sfx_exp_shortest_hard4.wav & sfx_sound_poweron.wav    gain=2
+charge      sfx_sounds_powerup15.wav & sfx_sounds_impact2.wav     gain=2
+bshot       sfx_wpn_laser9.wav                                     gain=2
+bhit        sfx_sounds_impact2.wav & sfx_exp_short_hard14.wav     gain=3 drive=6
+hurt        sfx_damage_hit10.wav & sfx_exp_shortest_hard5.wav     gain=3 drive=6
+bmiss       sfx_wpn_sword1.wav
+ko          sfx_sounds_impact8.wav & sfx_exp_double2.wav          gain=4 drive=6
+win         jingles_NES03.ogg                                       gain=3
+lose        jingles_NES11.ogg                                       gain=3
 
 # life
 link        sfx_coin_single5.wav

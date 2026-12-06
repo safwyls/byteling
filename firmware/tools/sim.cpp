@@ -781,14 +781,37 @@ int main(int argc, char** argv) {
   }
   {
     // The game asked for the sounds of what happened above (the device plays them if it can).
-    const int want[] = {SND_MOVE, SND_SELECT, SND_BACK, SND_EAT, SND_EAT2, SND_CLEAN, SND_HEAL, SND_SHOT, SND_HIT,
-                        SND_TRAIN_HIT, SND_SHAKE, SND_EVOLVE, SND_DEATH, SND_GIFT, SND_POOP, SND_CALL};
+    const int want[] = {SND_MOVE, SND_SELECT, SND_BACK, SND_EAT, SND_EAT2, SND_CLEAN, SND_HEAL, SND_SHOT,
+                        SND_TRAIN_HIT, SND_SHAKE, SND_EVOLVE, SND_DEATH, SND_GIFT, SND_POOP, SND_CALL,
+                        SND_VS, SND_CHARGE, SND_BSHOT, SND_KO};
     for (int id : want) CHECK(soundCount[id] > 0, "sound %d was never asked for", id);
+    CHECK(soundCount[SND_BHIT] + soundCount[SND_HURT] + soundCount[SND_BMISS] > 0, "battle rounds land with a sound");
     CHECK(soundCount[SND_WIN] + soundCount[SND_LOSE] > 0, "battles end with a jingle");
     CHECK(musicFrames[MUS_NONE] > 0 && musicFrames[MUS_HOME] == 0, "music stays off until it's turned on");
     printf("sounds:");
     for (int i = 0; i < SND_COUNT; i++) printf(" %d", soundCount[i]);
     printf("\n");
+  }
+  {   // Music: battles only plays the battle track in a battle, and nothing on the home screen
+    uint8_t music = gSettings.music, sound = gSettings.sound;
+    gSettings.music = MUSIC_BATTLES;
+    gSettings.sound = 1;
+    home();
+    memset(musicFrames, 0, sizeof musicFrames);
+    run(30);
+    CHECK(musicFrames[MUS_HOME] == 0 && musicFrames[MUS_BATTLE] == 0, "battles only: no music at home");
+    uiLinkBattle(battleCpu(ST_ADULT, 9), 4321, false);
+    run(60);
+    CHECK(musicFrames[MUS_BATTLE] > 0 && musicFrames[MUS_HOME] == 0 && musicFrames[MUS_GAME] == 0,
+          "battles only: the battle track in a battle (%d)", musicFrames[MUS_BATTLE]);
+    run(400);
+    home();
+    gSettings.music = MUSIC_ON;
+    memset(musicFrames, 0, sizeof musicFrames);
+    run(30);
+    CHECK(musicFrames[MUS_HOME] > 0, "music on: the home track at home");
+    gSettings.music = music;
+    gSettings.sound = sound;
   }
   printf("%s (%d failures), %d frames, saves %d\n", fails ? "FAILED" : "ok", fails, frameNo, saves);
   return fails ? 1 : 0;

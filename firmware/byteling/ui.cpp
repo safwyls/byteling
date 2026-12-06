@@ -87,6 +87,9 @@ int evoFrom = -1, evoTo = -1;
 // link
 uint32_t waitUntil = 0;
 bool waiting = false;
+bool giftSending = false;   // a gift is on its way and the board will say whether it arrived
+uint8_t giftOutItem = 0;
+char giftFrom[24] = "";     // a gift that came in away from the home screen, shown back there
 
 // past pets
 int histPage = 0;
@@ -630,7 +633,7 @@ void buildSettings() {
   if (hostHasSpeaker()) {
     static const char* const SL[] = {"SOUND OFF", "SOUND QUIET", "SOUND MEDIUM", "SOUND LOUD"};
     addSet(SET_SOUND, SL[gSettings.sound > 3 ? 3 : gSettings.sound]);
-    addSet(SET_MUSIC, gSettings.music ? "MUSIC ON" : "MUSIC OFF");
+    addSet(SET_MUSIC, gSettings.music == MUSIC_BATTLES ? "MUSIC: BATTLES" : gSettings.music ? "MUSIC ON" : "MUSIC OFF");
   }
   if (hostHasLed()) addSet(SET_TEST_LED, "TEST LED");
   addSet(SET_FLIP, "FLIP SCREEN");
@@ -799,11 +802,18 @@ void menuSelect() {
         waitUntil = now + 15000;
         go(S_LINK);
       } else {
-        if (!hostLinkGift(peerUid, i == 1 ? ITEM_TREAT : ITEM_PILL)) {
-          message("ONE GIFT EVERY", "20 MINUTES", 1600, S_LINK);
+        uint8_t item = i == 1 ? ITEM_TREAT : ITEM_PILL;
+        if (giftSending || !hostLinkGift(peerUid, item)) {
+          message(giftSending ? "STILL SENDING" : "ONE GIFT EVERY", giftSending ? "THE LAST ONE" : "20 MINUTES", 1600, S_LINK);
           break;
         }
-        petLog(*P, EV_GIFT_OUT, i == 1 ? ITEM_TREAT : ITEM_PILL);
+        if (hostGiftConfirms()) {   // uiGiftDelivered says how it went
+          giftSending = true;
+          giftOutItem = item;
+          message("SENDING GIFT", peerName, 6000, S_LINK);
+          break;
+        }
+        petLog(*P, EV_GIFT_OUT, item);
         hostSave();
         message("GIFT SENT!", peerName, 1500, S_LINK);
       }
@@ -885,7 +895,10 @@ void menuSelect() {
           gSettings.sound = (uint8_t)((gSettings.sound + 1) % 4);
           hostSound(SND_HAPPY);   // a sample at the new level
           break;
-        case SET_MUSIC: gSettings.music ^= 1; hostSound(SND_SELECT); break;
+        case SET_MUSIC:   // off -> on -> battles only -> off
+          gSettings.music = gSettings.music == MUSIC_OFF ? MUSIC_ON : gSettings.music == MUSIC_ON ? MUSIC_BATTLES : MUSIC_OFF;
+          hostSound(SND_SELECT);
+          break;
         case SET_TEST_LED: hostLedFlash(5); return;   // 5 flashes, 150 ms on and off
         case SET_WEATHER: gSettings.weatherFx ^= 1; break;
         case SET_TEMP: gSettings.tempF ^= 1; break;
@@ -1688,11 +1701,23 @@ void uiGiftReceived(const char* fromName, uint8_t item) {
   if (item < ITEM_COUNT && P->items[item] < 99) P->items[item]++;
   petLog(*P, EV_GIFT_IN, item);
   hostSave();
-  if (scr == S_HOME) {
-    char b[28];
-    snprintf(b, sizeof b, "GIFT FROM %s", fromName);
-    startAnim(A_GIFT, 0, 2200, b);
+  char b[28];
+  snprintf(b, sizeof b, "GIFT FROM %s", fromName);
+  if (scr == S_HOME) startAnim(A_GIFT, 0, 2200, b);
+  else if (scr == S_LINK && !waiting) message(item == ITEM_PILL ? "A PILL FROM" : "A TREAT FROM", fromName, 1800, S_LINK);
+  else { strncpy(giftFrom, b, sizeof giftFrom - 1); giftFrom[sizeof giftFrom - 1] = 0; }   // shown back home
+}
+
+// The link's answer for a gift hostLinkGift took (boards whose hostGiftConfirms is true).
+void uiGiftDelivered(bool ok) {
+  if (!giftSending) return;
+  giftSending = false;
+  if (ok) {
+    petLog(*P, EV_GIFT_OUT, giftOutItem);
+    hostSave();
   }
+  if (scr == S_MSG && msgReturn == S_LINK)   // still showing "SENDING GIFT"
+    message(ok ? "GIFT SENT!" : "NO ANSWER", ok ? peerName : "TRY AGAIN", ok ? 1500 : 1800, S_LINK);
 }
 
 void uiSetTouch(bool on) { touchUi = on; }
@@ -1851,6 +1876,7 @@ void uiFrame(const Input& inRaw, const World& w) {
     go(S_EVOLVE);
   }
   if (gPetDied) { gPetDied = false; go(S_DEATH); }
+  if (giftFrom[0] && scr == S_HOME) { startAnim(A_GIFT, 0, 2200, giftFrom); giftFrom[0] = 0; }
   if (!P->alive && scr != S_DEATH && scr != S_MENU && scr != S_INFO && scr != S_MSG && scr != S_HISTORY) go(S_DEATH);
 
   // input
@@ -2001,6 +2027,7 @@ void soundFrame() {
       case S_EVOLVE: hostSound(evoFrom == SP_EGG ? SND_HATCH : SND_EVOLVE); break;
       case S_DEATH: hostSound(SND_DEATH); break;
       case S_PROMPT: hostSound(SND_LINK); break;
+      case S_BATTLE: hostSound(SND_VS); break;
       default: break;
     }
     h.chew = -1;
@@ -2039,15 +2066,23 @@ void soundFrame() {
         break;
       case S_SHAKE: if (shakes > h.shakes) hostSound(SND_SHAKE); break;
       case S_BATTLE:
+        if (h.btPhase == 1 && bt.phase != 1 && bt.bonus > 0) hostSound(SND_CHARGE);   // charged and let go
         if (bt.phase == 3) {
           uint32_t el = now - t0;
           int round = (int)(el / 1300);
           float rt = (el % 1300) / 1300.f;
           if (round < bt.r.rounds) {
-            if (round != h.btRound) { hostSound(SND_SHOT); h.btRound = (int8_t)round; h.btHit = false; }
-            if (rt >= 0.55f && !h.btHit) {
+            if (round != h.btRound) { hostSound(SND_BSHOT); h.btRound = (int8_t)round; h.btHit = false; }
+            if (rt >= 0.55f && !h.btHit) {   // the shots land: which way did it go?
               h.btHit = true;
-              if (bt.r.aHit[round] || bt.r.bHit[round]) hostSound(SND_HIT);
+              bool mine = bt.iAmA ? bt.r.aHit[round] : bt.r.bHit[round];
+              bool theirs = bt.iAmA ? bt.r.bHit[round] : bt.r.aHit[round];
+              if ((mine || theirs) && round == bt.r.rounds - 1) hostSound(SND_KO);   // the last blow
+              else {
+                if (mine) hostSound(SND_BHIT);
+                if (theirs) hostSound(SND_HURT);
+                if (!mine && !theirs) hostSound(SND_BMISS);
+              }
             }
           }
         } else if (bt.phase == 4 && h.btPhase != 4) {
@@ -2069,9 +2104,12 @@ void soundFrame() {
   h.linkSel = (int8_t)linkSel;
   h.peers = (uint8_t)(Wd ? Wd->peerCount : 0);
 
-  // Music, if it's on: none while it sleeps, at the big moments or once it's gone.
+  // Music, if it's on: none while it sleeps, at the big moments or once it's gone. "Battles"
+  // plays the battle track in battles and nothing anywhere else.
   uint8_t m = MUS_NONE;
-  if (gSettings.music && gSettings.sound && P->alive && !P->asleep) {
+  if (gSettings.music == MUSIC_BATTLES && gSettings.sound) {
+    if (scr == S_BATTLE) m = MUS_BATTLE;
+  } else if (gSettings.music && gSettings.sound && P->alive && !P->asleep) {
     switch (scr) {
       case S_BATTLE: m = MUS_BATTLE; break;
       case S_CHARGE:

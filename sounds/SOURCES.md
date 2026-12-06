@@ -15,7 +15,8 @@ given anyway, as a courtesy:
 | Music Jingles (NES set) | Kenney | Sad, call, win, lose, hatch, evolve, death | https://kenney.nl/assets/music-jingles |
 | Digital Audio | Kenney | Lights on and off, a training hit | https://kenney.nl/assets/digital-audio |
 
-`sounds.txt` lists which file each sound is cut from (and any gain). The 5 Chiptunes (Action),
+`sounds.txt` lists which file each sound is cut from (and any gain). `--only a,b` re-cuts just those
+sounds, so a change doesn't need every pack unzipped. The 5 Chiptunes (Action),
 Interface Sounds and UI Audio packs were looked at but nothing from them is used.
 
 ## Pipeline
@@ -31,7 +32,7 @@ the repo, so the image builds without the packs.
 
 `--image` packs them into one file: effects as 16-bit PCM, music as 8-bit mu-law (half the size,
 about 37 dB of signal to noise, which these square-wave tunes need; IMA ADPCM only managed about
-15 dB). 30 sounds come to about 2.5 MB of the second app slot's 3 MB. `tools/build_amoled.sh`
+15 dB). 36 sounds come to about 2.6 MB of the second app slot's 3 MB. `tools/build_amoled.sh`
 builds it as `release/byteling-amoled18-sounds.bin`, flashed at 0x310000.
 
 ## Which sound plays when
@@ -39,10 +40,14 @@ builds it as `release/byteling-amoled18-sounds.bin`, flashed at 0x310000.
 The game doesn't call sounds itself: `soundFrame()` in `ui.cpp` compares each frame with the last
 and asks for the sound of whatever changed. Menus: move, select, back. Care: two alternating chews
 while it eats, refuse, happy, sad, petting, poop, clean, medicine, lights off and on, a call when it
-starts calling, a gift. Training: the shot, then a hit or a miss; a tick per counted shake. Battles:
-a shot each round, a hit when one lands, then a win or lose jingle. Life: a link chime, hatch,
+starts calling, a gift. Training: the shot, then a hit or a miss; a tick per counted shake. Battles have their own set:
+a VS sting as one starts, a release when the charge is let go, a heavier shot each round, then as
+the shots land a hit (yours landed), a hurt (theirs did), both at once, or a whiff (both missed),
+a knockout blast on the round that ends it, and a win or lose jingle. While an effect plays, music
+ducks by about 7 dB. Life: a link chime, hatch,
 evolve, death.
 
 Music (off by default) loops while the pet is awake: one track on the home screen and menus,
-another in the training games, the boss track in battles. It stops while the pet sleeps, at
+another in the training games, the boss track in battles. *Battles* plays only the boss track, in
+battles, and nothing anywhere else. It stops while the pet sleeps, at
 hatching, evolving and death, and 0.6 s after the screen goes off.

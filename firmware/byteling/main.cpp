@@ -669,6 +669,7 @@ void hostLinkScan(bool on) { linkScan(on); }
 void hostLinkChallenge(uint32_t uid) { linkChallenge(uid, gPet); }
 void hostLinkAnswer(bool accept) { linkAnswer(accept, gPet); }
 bool hostLinkGift(uint32_t uid, uint8_t item) { return linkGift(uid, item, gPet); }
+bool hostGiftConfirms() { return true; }   // link.cpp reports every gift through uiGiftDelivered
 bool hostPhonePeer(uint32_t uid, const Fighter& f, uint8_t stage) { return linkPhonePeer(uid, f, stage); }
 int hostCardCommand(const char* cmd, const char* arg, char* buf, size_t n) { return cardCommand(cmd, arg, buf, n); }
 int hostCardStatus(char* line, size_t n) {

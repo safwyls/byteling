@@ -39,3 +39,4 @@ void uiLinkChallenged(const LinkPeer& from);
 void uiLinkBattle(const Fighter& opponent, uint32_t seed, bool iAmChallenger);
 void uiLinkDeclined();
 void uiGiftReceived(const char* fromName, uint8_t item);
+void uiGiftDelivered(bool ok);   // hostLinkGift's gift arrived, or didn't (when hostGiftConfirms())

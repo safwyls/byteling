@@ -422,7 +422,14 @@ fun SettingsEditor(s: JSONObject, onSet: (String, String) -> Unit, boardOnly: Bo
                     Spacer(Modifier.width(6.dp))
                 }
             }
-            ToggleRow("Music", s.optInt("music") != 0) { onSet("music", if (it) "1" else "0") }
+            Text("Music", color = Pal.dim, fontSize = 13.sp)
+            Row {
+                for ((v, label) in listOf(0 to "Off", 2 to "Battles", 1 to "On")) {
+                    val on = s.optInt("music") == v
+                    if (on) Button(onClick = {}) { Text(label) } else OutlinedButton(onClick = { onSet("music", "$v") }) { Text(label) }
+                    Spacer(Modifier.width(6.dp))
+                }
+            }
         }
         var sleep by remember(s) { mutableStateOf(s.optInt("sleep").toString()) }
         var bright by remember(s) { mutableStateOf(s.optInt("bright").toString()) }
