@@ -358,6 +358,7 @@ float readBatteryV() {
   pinMode(PIN_LED_RGB, INPUT);  // the board's pull-up keeps the LED data line idle
 #endif
 #if BOARD_AMOLED18
+  audioOff();
   boardSleep();                 // touch controller and panel supply off
 #endif
 #endif
@@ -742,6 +743,9 @@ void setup() {
     for (;;) { Serial.println("byteling: no memory for the framebuffer (S3: build with PSRAM: OPI)"); setLed(40, 0, 0); delay(300); setLed(0, 0, 0); delay(300); }
   }
   lcdBegin(gSettings.flip);
+#if HAS_SPEAKER
+  audioBegin();
+#endif
   bootSplash();
   lcdPush(gfx::fb);
   lcdBacklight(gSettings.bright);

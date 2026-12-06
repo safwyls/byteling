@@ -1,0 +1,48 @@
+# Byteling sounds (AMOLED-1.8 speaker): which source file each game sound is cut from.
+#
+#   name  file [+ file ...]  [gain=dB]
+#
+# Files are looked up by name anywhere under the folder given to tools/make_sounds.py --packs
+# (the unzipped packs listed in SOURCES.md, all CC0). "+" joins files end to end. Names must
+# match sound.cpp; mus_* are music loops (kept whole, stored as IMA ADPCM), the rest are effects
+# (trimmed, 16-bit). Change a line, run make_sounds.py again, then flash the new sounds image.
+
+# menus
+move        sfx_menu_move4.wav
+select      sfx_sounds_pause4_in.wav
+back        sfx_sounds_pause4_out.wav
+
+# care
+eat         sfx_sounds_Blip5.wav
+eat2        sfx_sounds_Blip8.wav
+refuse      sfx_sounds_error1.wav
+happy       sfx_sounds_powerup13.wav
+sad         jingles_NES04.ogg
+pet         sfx_sounds_high1.wav
+poop        sfx_movement_jump2.wav
+clean       sfx_movement_portal3.wav
+heal        sfx_sounds_powerup8.wav
+lightsoff   highDown.ogg
+lightson    highUp.ogg
+call        jingles_NES13.ogg
+gift        sfx_coin_double2.wav
+
+# training and battles
+shot        sfx_wpn_laser2.wav
+hit         sfx_damage_hit1.wav       gain=3
+trainhit    powerUp9.ogg
+miss        sfx_sounds_error2.wav
+shake       sfx_sounds_Blip1.wav
+win         jingles_NES03.ogg
+lose        jingles_NES11.ogg
+
+# life
+link        sfx_coin_single5.wav
+hatch       sfx_sounds_fanfare3.wav + jingles_NES09.ogg
+evolve      sfx_movement_portal4.wav + jingles_NES12.ogg
+death       jingles_NES00.ogg
+
+# music (Settings > MUSIC; off by default)
+mus_home    Juhani Junkala [Chiptune Adventures] 1. Stage 1.wav
+mus_game    Juhani Junkala [Chiptune Adventures] 4. Stage Select.wav
+mus_battle  Juhani Junkala [Chiptune Adventures] 3. Boss Fight.wav

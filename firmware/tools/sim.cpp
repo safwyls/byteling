@@ -30,6 +30,13 @@ static int saves = 0, scans = 0, sleeps = 0;
 static uint32_t rngState = 12345;
 static std::string customDir;
 void hostSave() { saves++; }
+// Sound: counted, so the run can check the game asked for them. The tall layout stands in for the
+// AMOLED-1.8, the board with a speaker (so the 172-row screens stay as they are).
+int soundCount[SND_COUNT];
+int musicFrames[MUS_COUNT];
+void hostSound(uint8_t id) { if (id < SND_COUNT) soundCount[id]++; }
+void hostMusic(uint8_t id) { if (id < MUS_COUNT) musicFrames[id]++; }
+bool hostHasSpeaker() { return UI_TALL; }
 void hostApplySettings() {}
 void hostWifiSetup() { world.wifi = NET_SETUP_AP; world.apState = 2; strcpy(world.apName, "BYTELING-1A2B"); }
 void hostWifiSync() {}
@@ -767,6 +774,22 @@ int main(int argc, char** argv) {
     run(30); save("phone_gift"); home();
   }
 
+  {   // hatching gets its own jingle (the real hatch earlier happens off screen; this runs last so the frames above stay put)
+    int before = soundCount[SND_HATCH];
+    gPetEvolvedFrom = SP_EGG; run(200);
+    CHECK(soundCount[SND_HATCH] == before + 1, "a hatch on screen plays the hatch jingle");
+  }
+  {
+    // The game asked for the sounds of what happened above (the device plays them if it can).
+    const int want[] = {SND_MOVE, SND_SELECT, SND_BACK, SND_EAT, SND_EAT2, SND_CLEAN, SND_HEAL, SND_SHOT, SND_HIT,
+                        SND_TRAIN_HIT, SND_SHAKE, SND_EVOLVE, SND_DEATH, SND_GIFT, SND_POOP, SND_CALL};
+    for (int id : want) CHECK(soundCount[id] > 0, "sound %d was never asked for", id);
+    CHECK(soundCount[SND_WIN] + soundCount[SND_LOSE] > 0, "battles end with a jingle");
+    CHECK(musicFrames[MUS_NONE] > 0 && musicFrames[MUS_HOME] == 0, "music stays off until it's turned on");
+    printf("sounds:");
+    for (int i = 0; i < SND_COUNT; i++) printf(" %d", soundCount[i]);
+    printf("\n");
+  }
   printf("%s (%d failures), %d frames, saves %d\n", fails ? "FAILED" : "ok", fails, frameNo, saves);
   return fails ? 1 : 0;
 }

@@ -131,7 +131,14 @@
 // 1C of the cell (0.5C is kinder). 200 mA suits the cell that fits inside the stock case (3.85 x 24
 // x 28 mm, ~250-300 mAh); raise it for a bigger one (e.g. 500 for a 1000 mAh cell).
 #define PMU_CHARGE_MA  200
-#define PIN_SPK_EN     46          // speaker amplifier enable: kept low (unused)
+// Speaker: ES8311 codec (I2C 0x18) over I2S, then an amplifier switched by PIN_SPK_EN (audio.cpp).
+#define HAS_SPEAKER    1
+#define ES8311_ADDR    0x18
+#define PIN_I2S_MCK    16
+#define PIN_I2S_BCK    9
+#define PIN_I2S_WS     45
+#define PIN_I2S_DO     8
+#define PIN_SPK_EN     46          // amplifier enable, high = on (low whenever nothing plays)
 
 #define PIN_BOOT       0           // BOOT button, active low; wakes it from deep sleep
 // The PWR button goes to the AXP2101: a short press turns the screen on/off, a long press

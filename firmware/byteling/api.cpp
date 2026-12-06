@@ -182,6 +182,7 @@ int apiSettings(char* buf, size_t n) {
   o.str(s.ssid);
   o.add(",\"lora\":%u,\"sound\":%u,\"tempf\":%u,\"difficulty\":\"%s\",\"battcal\":%.2f", s.loraBand, s.sound,
         s.tempF, difficultyName(s.difficulty), s.battCal / 100.f);
+  o.add(",\"music\":%u,\"speaker\":%s", s.music, hostHasSpeaker() ? "true" : "false");
   o.add(",\"havePass\":%d,\"webhook\":", s.pass[0] ? 1 : 0);
   o.str(s.webhook);
   o.add("}");
@@ -247,9 +248,15 @@ bool apiSet(const char* k, const char* v, bool& wifi) {
   } else if (!strcmp(k, "tempf")) {
     if (!parseBool(v, b)) return false;
     s.tempF = b;
-  } else if (!strcmp(k, "sound")) {
+  } else if (!strcmp(k, "sound")) {   // 0 off, 1 on (quiet on a speaker), 2 loud (speaker)
+    if (!parseInt(v, 0, 2, x)) {
+      if (!parseBool(v, b)) return false;
+      x = b;
+    }
+    s.sound = (uint8_t)x;
+  } else if (!strcmp(k, "music")) {
     if (!parseBool(v, b)) return false;
-    s.sound = b;
+    s.music = b;
   } else if (!strcmp(k, "ssid")) {
     if (strlen(v) >= sizeof s.ssid) return false;
     copyStr(s.ssid, sizeof s.ssid, v);
@@ -281,6 +288,9 @@ static Fighter fighterFrom(unsigned sp, unsigned st, unsigned ef, unsigned pw, c
   return f;
 }
 __attribute__((weak)) bool hostHasLed() { return false; }
+__attribute__((weak)) void hostSound(uint8_t) {}
+__attribute__((weak)) void hostMusic(uint8_t) {}
+__attribute__((weak)) bool hostHasSpeaker() { return false; }
 
 int apiCommand(const char* line, char* buf, size_t n) {
   char cmd[16] = "", arg[240] = "";

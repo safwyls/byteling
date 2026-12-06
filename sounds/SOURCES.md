@@ -1,62 +1,48 @@
-# Sound sources (AMOLED-1.8 speaker)
+# Sounds (AMOLED-1.8 speaker)
 
-Everything here is **CC0**: free to use, change and ship in releases with no credit required.
-CC0 was the only licence considered, so the firmware and release binaries stay free of
-licensing obligations. Credit lines are listed anyway, as a courtesy.
+Everything here is **CC0**: free to use, change and ship with no credit required. CC0 was the only
+licence considered, so the firmware and release binaries carry no licensing obligations. Credit is
+given anyway, as a courtesy:
 
-None of these files are in the repo yet. The picks below are made by name and category, not by
-ear, so audition them before they're committed.
+> Sound effects and music by Juhani Junkala (CC0) and Kenney.nl (CC0).
 
-## Packs
+## Where they come from
 
-| Pack | Author | What it's for | Where |
+| Pack | Author | Used for | Where |
 |---|---|---|---|
-| The Essential Retro Video Game Sound Effects Collection (512 sounds) | Juhani Junkala (SubspaceAudio) | Most game sound effects. 44.1 kHz 16-bit mono WAV at -6 dB; files with "loop" in the name loop seamlessly | https://opengameart.org/content/512-sound-effects-8-bit-style |
-| 4 Chiptunes (Adventure) | Juhani Junkala | Light, seamless loops: home screen and minigames | https://opengameart.org/content/4-chiptunes-adventure |
-| 5 Chiptunes (Action) | Juhani Junkala | Battle music | https://opengameart.org/content/5-chiptunes-action |
-| NES Shooter Music (5 tracks, 3 jingles) | SketchyLogic | More battle loops, plus stings | https://opengameart.org/content/nes-shooter-music-5-tracks-3-jingles |
-| Music Jingles (85 jingles: 17 tunes x 5 instruments) | Kenney | Evolve, win, lose, hatch, death. Use the NES / 8-bit set | https://kenney.nl/assets/music-jingles |
-| Digital Audio (60 sounds) | Kenney | Power-ups and zaps for battles and training | https://kenney.nl/assets/digital-audio |
-| Interface Sounds (100) and UI Audio (50) | Kenney | Menu clicks if the 512 pack's feel too harsh | https://kenney.nl/assets/interface-sounds, https://kenney.nl/assets/ui-audio |
+| The Essential Retro Video Game Sound Effects Collection (512 sounds) | Juhani Junkala | Most effects | https://opengameart.org/content/512-sound-effects-8-bit-style |
+| Chiptune Adventures (4 tracks, WAV) | Juhani Junkala | Music: home, minigames, battles | https://opengameart.org/content/4-chiptunes-adventure |
+| Music Jingles (NES set) | Kenney | Sad, call, win, lose, hatch, evolve, death | https://kenney.nl/assets/music-jingles |
+| Digital Audio | Kenney | Lights on and off, a training hit | https://kenney.nl/assets/digital-audio |
 
-Credit (optional): "Sound effects and music by Juhani Junkala (CC0), Kenney.nl (CC0) and
-SketchyLogic (CC0)."
+`sounds.txt` lists which file each sound is cut from (and any gain). The 5 Chiptunes (Action),
+Interface Sounds and UI Audio packs were looked at but nothing from them is used.
 
-## Event map (first picks to audition)
+## Pipeline
 
-Paths are from the 512 pack unless marked. Try a few numbers from each run and keep the one
-that fits.
+    python3 tools/make_sounds.py --packs DIR      # unzipped packs -> sounds/src/*.wav (ffmpeg)
+    python3 tools/make_sounds.py --image OUT.bin  # sounds/src -> the board's sounds image
 
-| Game event | Candidate |
-|---|---|
-| Menu move / select / back | `Menu Sounds/sfx_menu_move1-5`, `sfx_menu_select1-5`, `Pause Sounds/sfx_sounds_pause*_out` |
-| Bar icon tap | `Simple Bleeps/sfx_sounds_Blip1-11` |
-| Eating (one per chew frame) | `Simple Bleeps/sfx_sounds_Blip*`, short and alternating like old vpets (the pack has no chewing sounds) |
-| Refuses food / error | `Negative Sounds/sfx_sounds_error1-15`, `sfx_sounds_negative1-2` |
-| Happy / petted / praised | `Positive Sounds/sfx_sounds_powerup1-18` (the short ones), `High Pitched Sounds/sfx_sounds_high1-7` |
-| Poop appears | `Impacts/sfx_sounds_impact1-15` (soft ones) |
-| Clean (flush) | `Movement/Portals and Transitions/sfx_movement_portal1-6` |
-| Medicine / shot | `Interactions/sfx_sounds_interaction1-26` |
-| Lights off / on | `Weird Sounds/sfx_sound_shutdown1-2` / `sfx_sound_poweron` |
-| Calling for attention | `Alarms/sfx_alarm_loop1-8` (play once, not looped) |
-| Sick | `Low health Alarms/sfx_lowhealth_alarmloop1-7` (once) |
-| Gift received / sent | `Coins/sfx_coin_double1-7` |
-| Training: charging / hit the mark / missed | Kenney Digital Audio power-ups / `sfx_sounds_fanfare1` / `sfx_sounds_error*` |
-| Battle: shot / hit / dodge | `Weapons/Lasers/sfx_wpn_laser1-12` / `Simple Damage Sounds/sfx_damage_hit1-10` / `Jumping and Landing/sfx_movement_jump*` |
-| Battle won / lost | Kenney jingles, NES set (the up and down ones) |
-| Link found / connected | `Simple Bleeps/sfx_sounds_Blip*` then `Coins/sfx_coin_single*` |
-| Egg hatches | `Fanfares/sfx_sounds_fanfare2-3` |
-| Evolves | `sfx_movement_portal*` into a Kenney NES jingle |
-| Dies | A slow Kenney jingle. Leave out the 512 pack's death screams on a pet. |
-| Music | Adventure loops on the home screen (with an off switch), Action / NES Shooter loops in battle |
+`--packs` finds each file by name anywhere under DIR, converts it to 16 kHz mono, filters out the
+low end the little speaker can't play (a first-order high-pass at 220 Hz, run twice; music is filtered round the loop
+so the seam stays clean), trims silence off effects with a 6 ms fade, and levels effects to
+-15 dB RMS and music to -17 dB, with peaks kept under -1 dBFS. The results in `src/` are kept in
+the repo, so the image builds without the packs.
 
-## On the board
+`--image` packs them into one file: effects as 16-bit PCM, music as 8-bit mu-law (half the size,
+about 37 dB of signal to noise, which these square-wave tunes need; IMA ADPCM only managed about
+15 dB). 30 sounds come to about 2.5 MB of the second app slot's 3 MB. `tools/build_amoled.sh`
+builds it as `release/byteling-amoled18-sounds.bin`, flashed at 0x310000.
 
-- **Format:** 16 kHz mono. Effects as 16-bit PCM; music as IMA ADPCM (4:1), about 0.5 MB per
-  minute. The ES8311 plays it over I2S. The speaker amplifier (GPIO 46, held low now) is
-  switched on only while something plays.
-- **Storage:** the app partition has about 400 KB left, so sounds go on the 9 MB FAT partition
-  that custom sprites already use (or the SD card). About 25 effects come to roughly 400 KB, and
-  four one-minute loops in ADPCM to about 2 MB.
-- **Battery:** music keeps the codec, amplifier and decoding running. It should be off by
-  default, or only play in battles and minigames.
+## Which sound plays when
+
+The game doesn't call sounds itself: `soundFrame()` in `ui.cpp` compares each frame with the last
+and asks for the sound of whatever changed. Menus: move, select, back. Care: two alternating chews
+while it eats, refuse, happy, sad, petting, poop, clean, medicine, lights off and on, a call when it
+starts calling, a gift. Training: the shot, then a hit or a miss; a tick per counted shake. Battles:
+a shot each round, a hit when one lands, then a win or lose jingle. Life: a link chime, hatch,
+evolve, death.
+
+Music (off by default) loops while the pet is awake: one track on the home screen and menus,
+another in the training games, the boss track in battles. It stops while the pet sleeps, at
+hatching, evolving and death, and 0.6 s after the screen goes off.

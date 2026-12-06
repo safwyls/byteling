@@ -84,6 +84,18 @@ What's different on this board:
   do. It charges at `PMU_CHARGE_MA` (`config.h`, written at every boot): 200 mA, which suits the
   ~3.85 x 24 x 28 mm cell that fits inside the stock case. Raise it for a bigger cell, keeping it at
   or under 1C. The connector is MX1.25 2-pin: check the polarity of any cell from elsewhere.
+- **Speaker.** Sound effects for the game's events (menus, eating, cleaning, training, battles,
+  calls, hatching, evolving) and optional looping chiptunes on the home screen, in training and in
+  battles. *Settings > Sound* is off, quiet (the default) or loud; *Settings > Music* is off by
+  default. The sounds aren't in the app: they're a separate 2.5 MB image in the second app slot,
+  which this firmware doesn't use because it has no OTA updates. Flash it once:
+
+      esptool --chip esp32s3 write-flash 0x310000 byteling-amoled18-sounds.bin
+
+  Firmware updates (the app at 0x10000, or the merged image) leave it alone; an erase-flash or an
+  OTA scheme that writes the second slot would remove it. Without it the game runs silent and the
+  Sound and Music rows stay hidden. The amplifier is only switched on while something plays.
+  Sources, licences and the conversion are in `sounds/SOURCES.md`.
 - **microSD** runs in 1-bit mode (the card's D3 is on the IO expander).
 - **No wake on motion** (the IMU's interrupt pin isn't known to reach the ESP32), and no LED.
 

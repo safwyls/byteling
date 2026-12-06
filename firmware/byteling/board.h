@@ -26,4 +26,7 @@ bool pmuUsb();          // USB power present
 enum : uint8_t { PMU_KEY_SHORT = 1, PMU_KEY_LONG = 2 };
 uint8_t pmuKeys();
 void boardSleep();      // before deep sleep: touch controller and panel power off
+// Speaker (audio.cpp): codec, I2S and the mixer; silent if the sounds image isn't flashed.
+void audioBegin();
+void audioOff();        // amplifier off at once (before deep sleep)
 #endif

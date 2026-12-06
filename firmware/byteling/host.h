@@ -16,7 +16,7 @@ struct Settings {
   uint8_t mortal;       // pets can die
   uint8_t weatherFx;    // real weather affects care rates
   uint8_t loraBand;     // e-ink board: 0 = US 915 MHz, 1 = EU 869 MHz (unused elsewhere)
-  uint8_t sound;        // e-ink board: buzzer for calls (unused elsewhere)
+  uint8_t sound;        // e-ink: buzzer for calls (0/1). AMOLED-1.8 speaker: 0 off, 1 quiet, 2 loud
   int32_t tzManual;     // seconds east of UTC, used until the weather service gives one
   float lat, lon;       // 0,0 = find from IP address
   char ssid[33];
@@ -29,8 +29,22 @@ struct Settings {
   uint8_t bootScreen;   // touch boards: BOOT turns the screen on/off (and does nothing else)
   uint8_t tiltOff;      // touch boards: tilting doesn't move the cursor (0 = it does, as without touch)
   int16_t battCal;      // this board's battery reading correction, in 0.01% (the ADC and divider vary)
+  // ---- 268 bytes up to here.
+  uint8_t music;        // boards with a speaker: music on the home screen, in games and battles
 };
 inline float battCalGain(const Settings& s) { return 1.f + s.battCal / 10000.f; }
+
+// Sound (boards with a speaker: the AMOLED-1.8). Boards without one get the defaults in api.cpp,
+// which do nothing. Names match sounds/sounds.txt.
+enum SoundId : uint8_t {
+  SND_MOVE, SND_SELECT, SND_BACK, SND_EAT, SND_EAT2, SND_REFUSE, SND_HAPPY, SND_SAD, SND_PET, SND_POOP,
+  SND_CLEAN, SND_HEAL, SND_LIGHTS_OFF, SND_LIGHTS_ON, SND_CALL, SND_GIFT, SND_SHOT, SND_HIT, SND_TRAIN_HIT,
+  SND_MISS, SND_SHAKE, SND_WIN, SND_LOSE, SND_LINK, SND_HATCH, SND_EVOLVE, SND_DEATH, SND_COUNT
+};
+enum MusicId : uint8_t { MUS_NONE, MUS_HOME, MUS_GAME, MUS_BATTLE, MUS_COUNT };
+void hostSound(uint8_t id);   // play once (if sound is on)
+void hostMusic(uint8_t id);   // the music wanted now: ask every frame; it stops soon after the asking does
+bool hostHasSpeaker();
 
 // A status LED: flash it n times (false = this board has none). Boards without one get the
 // default in api.cpp.

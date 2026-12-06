@@ -413,6 +413,17 @@ fun SettingsEditor(s: JSONObject, onSet: (String, String) -> Unit, boardOnly: Bo
         }
     } else if (boardOnly) {
         ToggleRow("Screen upside down", s.optInt("flip") != 0) { onSet("flip", if (it) "1" else "0") }
+        if (s.optBoolean("speaker")) {
+            Text("Sound", color = Pal.dim, fontSize = 13.sp)
+            Row {
+                for ((v, label) in listOf(0 to "Off", 1 to "Quiet", 2 to "Loud")) {
+                    val on = s.optInt("sound") == v
+                    if (on) Button(onClick = {}) { Text(label) } else OutlinedButton(onClick = { onSet("sound", "$v") }) { Text(label) }
+                    Spacer(Modifier.width(6.dp))
+                }
+            }
+            ToggleRow("Music", s.optInt("music") != 0) { onSet("music", if (it) "1" else "0") }
+        }
         var sleep by remember(s) { mutableStateOf(s.optInt("sleep").toString()) }
         var bright by remember(s) { mutableStateOf(s.optInt("bright").toString()) }
         var hook by remember(s) { mutableStateOf(s.optString("webhook")) }

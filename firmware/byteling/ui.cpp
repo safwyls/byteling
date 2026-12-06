@@ -594,7 +594,7 @@ uint8_t nextDifficulty(uint8_t d) {
 // Settings rows, by what they do (the list changes with the board).
 enum SetId : uint8_t {
   SET_BATTERY, SET_CLOCK, SET_WIFI, SET_SPEED, SET_SLEEP, SET_BRIGHT, SET_FLIP, SET_WEATHER, SET_TEMP,
-  SET_LEVEL, SET_MORTAL, SET_BOOT, SET_TILT, SET_NEWEGG, SET_HISTORY, SET_CARD, SET_ABOUT
+  SET_LEVEL, SET_MORTAL, SET_BOOT, SET_TILT, SET_NEWEGG, SET_HISTORY, SET_CARD, SET_ABOUT, SET_SOUND, SET_MUSIC
 };
 uint8_t setIds[MENU_MAX];
 void addSet(SetId id, const char* s) {
@@ -627,6 +627,11 @@ void buildSettings() {
   addSet(SET_SLEEP, b);
   snprintf(b, sizeof b, "BRIGHT %d%%", (gSettings.bright * 100 + 128) / 255);
   addSet(SET_BRIGHT, b);
+  if (hostHasSpeaker()) {
+    static const char* const SL[] = {"SOUND OFF", "SOUND QUIET", "SOUND LOUD"};
+    addSet(SET_SOUND, SL[gSettings.sound > 2 ? 2 : gSettings.sound]);
+    addSet(SET_MUSIC, gSettings.music ? "MUSIC ON" : "MUSIC OFF");
+  }
   addSet(SET_FLIP, "FLIP SCREEN");
   snprintf(b, sizeof b, "WEATHER FX %s", gSettings.weatherFx ? "ON" : "OFF");
   addSet(SET_WEATHER, b);
@@ -875,6 +880,11 @@ void menuSelect() {
         }
         case SET_BRIGHT: gSettings.bright = gSettings.bright >= 250 ? 64 : (uint8_t)(gSettings.bright + 64 > 255 ? 255 : gSettings.bright + 64); break;
         case SET_FLIP: gSettings.flip ^= 1; break;
+        case SET_SOUND:
+          gSettings.sound = (uint8_t)((gSettings.sound + 1) % 3);
+          hostSound(SND_HAPPY);   // a sample at the new level
+          break;
+        case SET_MUSIC: gSettings.music ^= 1; hostSound(SND_SELECT); break;
         case SET_WEATHER: gSettings.weatherFx ^= 1; break;
         case SET_TEMP: gSettings.tempF ^= 1; break;
         case SET_LEVEL: gSettings.difficulty = nextDifficulty(gSettings.difficulty); break;
@@ -1822,6 +1832,8 @@ bool touchInput(Input& in) {
 }
 }  // namespace
 
+namespace { void soundFrame(); }
+
 void uiFrame(const Input& inRaw, const World& w) {
   Wd = &w;
   now = inRaw.ms;
@@ -1908,6 +1920,7 @@ void uiFrame(const Input& inRaw, const World& w) {
     default: break;
   }
   if (scr == S_HOME) wander();
+  soundFrame();
 
   // draw
   switch (scr) {
@@ -1932,6 +1945,143 @@ void uiFrame(const Input& inRaw, const World& w) {
     rect(20, SCENE_Y1 - 6, w2, 3, C_GOLD);
   }
 }
+
+// ---- sound ---------------------------------------------------------------------
+// Sounds are worked out from what changed since the last frame, so the game code doesn't have
+// to call them. Boards without a speaker ignore all of it (api.cpp).
+namespace {
+struct Heard {   // last frame's state, kept small (it's permanent RAM on the C6, which has no speaker)
+  bool init, calling, lightsOn, trResult, btHit;
+  uint8_t scr, menu, poop, peers;
+  int8_t cursor, menuSel, statusPage, histPage, linkSel, chew, trPhase, btPhase, btRound;
+  int16_t shakes;
+} heard;
+
+void soundFrame() {
+  Heard& h = heard;
+  bool calling = petCalling(*P);
+  if (!h.init) {   // first frame: nothing has "changed" yet
+    h.init = true;
+    h.scr = (uint8_t)scr;
+    h.menu = (uint8_t)menuId;
+    h.cursor = (int8_t)cursor;
+    h.menuSel = (int8_t)menuSel;
+    h.btPhase = h.btRound = h.chew = -1;
+    h.calling = calling;
+    h.lightsOn = P->lightsOn;
+    h.poop = P->poop;
+  }
+  if (calling && !h.calling) hostSound(SND_CALL);
+  h.calling = calling;
+  if (P->poop > h.poop) hostSound(SND_POOP);
+  h.poop = P->poop;
+  if (P->lightsOn != h.lightsOn && P->alive) hostSound(P->lightsOn ? SND_LIGHTS_ON : SND_LIGHTS_OFF);
+  h.lightsOn = P->lightsOn;
+
+  if (scr != h.scr) {
+    switch (scr) {
+      case S_MENU:
+      case S_STATUS:
+      case S_HISTORY:
+      case S_LINK:
+      case S_INFO:
+      case S_CHARGE:
+      case S_SHAKE: hostSound(SND_SELECT); break;
+      case S_HOME:
+        if (h.scr != S_ANIM && h.scr != S_MSG && h.scr != S_BATTLE && h.scr != S_EVOLVE && h.scr != S_DEATH) hostSound(SND_BACK);
+        break;
+      case S_ANIM: {
+        static const int8_t BY_ANIM[] = {-1, SND_REFUSE, SND_CLEAN, SND_HEAL, SND_HAPPY, SND_SAD, SND_GIFT, SND_PET};
+        if (BY_ANIM[anim] >= 0) hostSound((uint8_t)BY_ANIM[anim]);
+        break;
+      }
+      case S_EVOLVE: hostSound(evoFrom == SP_EGG ? SND_HATCH : SND_EVOLVE); break;
+      case S_DEATH: hostSound(SND_DEATH); break;
+      case S_PROMPT: hostSound(SND_LINK); break;
+      default: break;
+    }
+    h.chew = -1;
+    h.trPhase = (int8_t)trPhase;
+    h.shakes = (int16_t)shakes;
+    h.btPhase = -1;
+    h.btRound = -1;
+  } else {
+    switch (scr) {
+      case S_HOME:
+        if (cursor != h.cursor && cursor >= 0) hostSound(SND_MOVE);
+        break;
+      case S_MENU:
+        if (menuId != h.menu) hostSound(SND_SELECT);
+        else if (menuSel != h.menuSel) hostSound(SND_MOVE);
+        break;
+      case S_STATUS: if (statusPage != h.statusPage) hostSound(SND_MOVE); break;
+      case S_HISTORY: if (histPage != h.histPage) hostSound(SND_MOVE); break;
+      case S_LINK:
+        if (linkSel != h.linkSel) hostSound(SND_MOVE);
+        if (Wd && Wd->peerCount > h.peers) hostSound(SND_LINK);
+        break;
+      case S_ANIM:
+        if (anim == A_EAT && (now - t0) * 3.2f < animDur * 3.f) {   // a chew on each mouth frame
+          int c = (int)((now / 280) & 1);
+          if (c != h.chew && h.chew >= 0) hostSound(c ? SND_EAT : SND_EAT2);
+          h.chew = (int8_t)c;
+        }
+        break;
+      case S_CHARGE:
+        if (trPhase == 1 && h.trPhase == 0) { hostSound(SND_SHOT); h.trResult = false; }
+        if (trPhase == 1 && !h.trResult && now - t0 >= 700) {   // the shot lands
+          hostSound(trLastHit ? SND_TRAIN_HIT : SND_MISS);
+          h.trResult = true;
+        }
+        break;
+      case S_SHAKE: if (shakes > h.shakes) hostSound(SND_SHAKE); break;
+      case S_BATTLE:
+        if (bt.phase == 3) {
+          uint32_t el = now - t0;
+          int round = (int)(el / 1300);
+          float rt = (el % 1300) / 1300.f;
+          if (round < bt.r.rounds) {
+            if (round != h.btRound) { hostSound(SND_SHOT); h.btRound = (int8_t)round; h.btHit = false; }
+            if (rt >= 0.55f && !h.btHit) {
+              h.btHit = true;
+              if (bt.r.aHit[round] || bt.r.bHit[round]) hostSound(SND_HIT);
+            }
+          }
+        } else if (bt.phase == 4 && h.btPhase != 4) {
+          hostSound((bt.iAmA ? bt.r.aWins : !bt.r.aWins) ? SND_WIN : SND_LOSE);
+        }
+        h.btPhase = (int8_t)bt.phase;
+        break;
+      default: break;
+    }
+    h.trPhase = (int8_t)trPhase;
+    h.shakes = (int16_t)shakes;
+  }
+  h.scr = (uint8_t)scr;
+  h.menu = (uint8_t)menuId;
+  h.cursor = (int8_t)cursor;
+  h.menuSel = (int8_t)menuSel;
+  h.statusPage = (int8_t)statusPage;
+  h.histPage = (int8_t)histPage;
+  h.linkSel = (int8_t)linkSel;
+  h.peers = (uint8_t)(Wd ? Wd->peerCount : 0);
+
+  // Music, if it's on: none while it sleeps, at the big moments or once it's gone.
+  uint8_t m = MUS_NONE;
+  if (gSettings.music && gSettings.sound && P->alive && !P->asleep) {
+    switch (scr) {
+      case S_BATTLE: m = MUS_BATTLE; break;
+      case S_CHARGE:
+      case S_SHAKE: m = MUS_GAME; break;
+      case S_EVOLVE:
+      case S_DEATH:
+      case S_PROMPT: m = MUS_NONE; break;
+      default: m = MUS_HOME; break;
+    }
+  }
+  hostMusic(m);
+}
+}  // namespace
 
 // After a wipe (no pet was saved) with backups on the card: offer them before a new egg hatches.
 void uiOfferRestore() {

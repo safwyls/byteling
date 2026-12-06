@@ -19,4 +19,8 @@ $CLI compile --fqbn "$FQBN" --build-path build_amoled $EXTRA $stage
 mkdir -p ../release
 tools/merge.sh build_amoled "$(pwd)/../release/byteling-amoled18-merged.bin" "$ESPTOOL"
 cp build_amoled/byteling.ino.bin ../release/byteling-amoled18-app.bin
+# The sounds image (tools/make_sounds.py, from sounds/src) goes in the unused second app slot.
+python3 ../tools/make_sounds.py --image ../release/byteling-amoled18-sounds.bin
 echo "release/byteling-amoled18-merged.bin: flash at 0x0"
+echo "release/byteling-amoled18-app.bin: flash at 0x10000 (keeps the pet)"
+echo "release/byteling-amoled18-sounds.bin: flash at 0x310000"
