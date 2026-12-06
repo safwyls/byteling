@@ -3,7 +3,7 @@
 set -e
 cd "$(dirname "$0")/.."
 out=${1:-/tmp/simout}
-g++ -O1 -g -std=c++17 -Wall -Wno-comment -Wno-format-truncation -fsanitize=address,undefined -fno-sanitize-recover=all \
+g++ -O1 $SIM_FLAGS -g -std=c++17 -Wall -Wno-comment -Wno-format-truncation -fsanitize=address,undefined -fno-sanitize-recover=all \
   -Ibyteling tools/sim.cpp byteling/pet.cpp byteling/species.cpp byteling/battle.cpp byteling/gfx.cpp \
   byteling/sprites.cpp byteling/scene.cpp byteling/ui.cpp byteling/settings.cpp byteling/api.cpp byteling/battery.cpp byteling/history.cpp byteling/sprite_data.cpp -o /tmp/byteling_sim
 rm -rf "$out" && mkdir -p "$out"

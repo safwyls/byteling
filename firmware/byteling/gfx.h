@@ -1,11 +1,19 @@
-// Drawing into the 320x172 framebuffer (platform independent).
+// Drawing into the framebuffer (platform independent): 320x172 everywhere except boards whose
+// board_variant.h sets GFX_H (the AMOLED-1.8: 320x263, which scales 7/5 to fill its 448x368).
+// Everything below the top bar is laid out from H, so a taller frame gets a taller scene.
 #pragma once
 #include <stdint.h>
+#if __has_include("board_variant.h")
+#include "board_variant.h"
+#endif
+#ifndef GFX_H
+#define GFX_H 172
+#endif
 
 struct Sheet;
 
 namespace gfx {
-constexpr int W = 320, H = 172;
+constexpr int W = 320, H = GFX_H;
 extern uint16_t* fb;
 
 constexpr uint16_t rgb(uint8_t r, uint8_t g, uint8_t b) {

@@ -469,9 +469,9 @@ int main(int argc, char** argv) {
   }
   {  // the boot splash (main.cpp bootSplash, which the sim doesn't run)
     gfx::fill(gfx::hex(0x0b0718));
-    const int h = 84;
-    logo::draw((gfx::W - logo::width(h)) / 2, 18, h, gfx::hex(0x5af0ff));
-    gfx::textCentered(gfx::W / 2, 122, "BYTELING", gfx::hex(0x5af0ff), 3);
+    const int h = 84, dy = (gfx::H - 172) / 2;
+    logo::draw((gfx::W - logo::width(h)) / 2, 18 + dy, h, gfx::hex(0x5af0ff));
+    gfx::textCentered(gfx::W / 2, 122 + dy, "BYTELING", gfx::hex(0x5af0ff), 3);
     save("boot_splash");
   }
   {  // battery calibration: 3.92 V shown, a meter says 4.10
@@ -592,9 +592,9 @@ int main(int argc, char** argv) {
     run(120);
     CHECK(pet.hunger == 1, "tapping the middle row picks it (hunger %d)", pet.hunger);
     home();
-    tap(288, 150);                   // SETTINGS is the 4th bottom icon? no: the call light
+    tap(288, SCENE_Y1 + 6);                // SETTINGS is the 4th bottom icon? no: the call light
     CHECK(!uiBusy(), "the call light isn't a button");
-    tap(224, 150);                   // SETTINGS
+    tap(224, SCENE_Y1 + 6);                // SETTINGS
     CHECK(uiBusy(), "settings open");
     drag(160, MID + 40, MID - 40);   // drag up 80 px: three rows on
     save("touch_settings_dragged");

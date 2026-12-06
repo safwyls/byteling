@@ -6,13 +6,15 @@
 #include "gfx.h"
 
 #if BOARD_AMOLED18
-// The 320x172 game frame on the 448x368 (sideways) panel: scaled 7/5 (320 -> 448), centred top
-// to bottom.
+// The game frame on the 448x368 (sideways) panel, scaled 7/5 (320 -> 448). This board builds with
+// GFX_H 263 (board_variant.h), which fills it top to bottom; a 172-row frame would sit centred
+// between black bands.
 static_assert(gfx::W * 7 / 5 == 448, "the frame fills the panel's long side");
 constexpr int AMO_SCREEN_W = AMO_NATIVE_H;               // 448
 constexpr int AMO_SCREEN_H = AMO_NATIVE_W;               // 368
-constexpr int AMO_IMG_H = (gfx::H * 7 + 4) / 5;          // 241: the frame scaled 7/5
-constexpr int AMO_BAND = (AMO_SCREEN_H - AMO_IMG_H) / 2; // 63 rows of black above and below
+constexpr int AMO_IMG_H_RAW = (gfx::H * 7 + 4) / 5;
+constexpr int AMO_IMG_H = AMO_IMG_H_RAW > AMO_SCREEN_H ? AMO_SCREEN_H : AMO_IMG_H_RAW;  // 368
+constexpr int AMO_BAND = (AMO_SCREEN_H - AMO_IMG_H) / 2; // black rows above and below (0)
 
 void boardBegin();      // I2C, expander (resets, panel power), touch version, PMU set-up. First in setup().
 bool boardIsV2();       // CO5300 panel + CST816 touch (else SH8601 + FT3168)

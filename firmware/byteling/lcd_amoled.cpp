@@ -1,8 +1,8 @@
 // ESP32-S3-Touch-AMOLED-1.8: 368x448 AMOLED over QSPI, SH8601 (V1) or CO5300 (V2), run sideways.
 //
-// The game draws a 320x172 frame (gfx.h). Here it's scaled by 7/5 with nearest-neighbour into a
-// 448x241 picture, centred on the 448x368 sideways screen; the bands above and below are cleared
-// once and never sent again. Neither controller can swap rows and columns (no MADCTL MV), so the
+// The game draws a 320x263 frame on this board (gfx.h, GFX_H from board_variant.h). Here it's
+// scaled by 7/5 with nearest-neighbour to fill the 448x368 sideways screen. (A 172-row frame would
+// be centred, with bands above and below cleared once and never sent again.) Neither controller can swap rows and columns (no MADCTL MV), so the
 // turn is done here too: each panel row is one column of the game frame.
 //
 // QSPI framing (as Arduino_GFX's Arduino_ESP32QSPI): a register write is opcode 0x02, a 24-bit
@@ -26,9 +26,9 @@ namespace {
 constexpr int NW = AMO_NATIVE_W, NH = AMO_NATIVE_H;  // panel columns, rows (portrait)
 // Panel columns that the picture can cover, in either orientation: an even start and an even
 // width (these controllers want both).
-constexpr int WIN_C0 = (AMO_BAND - 1) & ~1;                  // 62
-constexpr int WIN_C1 = (NW - AMO_BAND) | 1;                  // 305
-constexpr int WIN_W = WIN_C1 - WIN_C0 + 1;                   // 244
+constexpr int WIN_C0 = AMO_BAND ? (AMO_BAND - 1) & ~1 : 0;   // 0 (62 with bands)
+constexpr int WIN_C1 = AMO_BAND ? (NW - AMO_BAND) | 1 : NW - 1;  // 367 (305 with bands)
+constexpr int WIN_W = WIN_C1 - WIN_C0 + 1;                   // 368 (244 with bands)
 static_assert(WIN_W % 2 == 0 && WIN_C0 % 2 == 0, "window must be even");
 constexpr int STRIP_ROWS = 16;
 constexpr int STRIP_PX = WIN_W * STRIP_ROWS;
@@ -130,7 +130,8 @@ void buildMaps(bool flip) {
     int c = WIN_C0 + k;
     int sy = flip ? c : NW - 1 - c;
     int j = sy - AMO_BAND;
-    sRowSrc[k] = (j >= 0 && j < AMO_IMG_H) ? (int32_t)(j * 5 / 7) * gfx::W : -1;
+    int fy = j * 5 / 7;
+    sRowSrc[k] = (j >= 0 && j < AMO_IMG_H && fy < gfx::H) ? (int32_t)fy * gfx::W : -1;
   }
   for (int r = 0; r < NH; r++) {
     int sx = flip ? NH - 1 - r : r;

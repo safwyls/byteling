@@ -54,12 +54,15 @@ board). Same chip and flash layout as the 1.47B, so it needs its own build:
 
 Build with `firmware/tools/build_amoled.sh` (it stages the sketch with a `board_variant.h` that
 selects this board). In the Arduino IDE: the 1.47B's settings, plus a `board_variant.h` next to
-`byteling.ino` containing `#define BOARD_AMOLED18 1`.
+`byteling.ino` containing `#define BOARD_AMOLED18 1` and `#define GFX_H 263`. To see its layout on
+the desktop: `SIM_FLAGS=-DGFX_H=263 bash firmware/tools/run_sim.sh`.
 
 What's different on this board:
 
-- **Screen.** The 368x448 AMOLED runs sideways. The 320x172 game is scaled 1.4x to fill its width
-  (448x241), with black bands above and below. Both hardware versions work: V1 (SH8601 + FT3168) and
+- **Screen.** The 368x448 AMOLED runs sideways and the whole of it is used: on this board the game
+  frame is 320x263 instead of 320x172, scaled 1.4x to 448x368. The extra rows go to the scene (a
+  taller sky above the same ground; painted backgrounds sit at the bottom and their sky is carried
+  on above), to button menus (up to ten rows) and to the touch wheel (five rows). Both hardware versions work: V1 (SH8601 + FT3168) and
   V2 (CO5300 + CST816, shipping since May 2026). Which one it is gets detected at boot and printed on
   the serial log. Brightness is the panel's own register, since an AMOLED has no backlight.
 - **Touch** works as on the C6 board.

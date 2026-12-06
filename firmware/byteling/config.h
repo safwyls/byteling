@@ -80,8 +80,8 @@
 //   V1: SH8601 panel driver + FT3168 touch (0x38)
 //   V2 (shipping from May 2026): CO5300 panel driver + CST816/CST820 touch (0x15); its panel RAM
 //       starts 16 columns in.
-// The 368x448 AMOLED runs sideways (448 x 368) and shows the 320x172 game frame scaled 1.4x
-// (448 x 241), centred, with black bands above and below (black costs nothing on an AMOLED).
+// The 368x448 AMOLED runs sideways (448 x 368). The game frame here is 320x263 (GFX_H, set in
+// board_variant.h with BOARD_AMOLED18), scaled 1.4x to fill it; the extra rows go to the scene.
 #define BOARD_ID       "esp32s3-amoled18"
 #define PIN_LCD_CS     12
 #define PIN_LCD_SCLK   11

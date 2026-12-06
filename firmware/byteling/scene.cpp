@@ -8,8 +8,9 @@
 using namespace gfx;
 
 namespace {
-constexpr int SH = SCENE_Y1 - SCENE_Y0;   // 116 rows
-constexpr int HORIZON = 112;              // screen y of the horizon
+constexpr int SH = SCENE_Y1 - SCENE_Y0;   // 116 rows (more on a taller frame: SCENE_EXTRA)
+constexpr int HORIZON = SCENE_Y1 - 32;    // screen y of the horizon (112)
+constexpr int ART_H = 116;                // painted backgrounds' height on screen (58 rows at 2x)
 // The scene is drawn in 2x2 blocks, so it's cached at half resolution (18 KB instead of 74 KB,
 // which matters on boards without PSRAM). The few single pixels (stars) are kept in a list
 // and plotted on top when the cache is copied out.
@@ -82,15 +83,43 @@ void buildSky(Phase ph, WeatherKind wx) {
 const Sheet* artFor(Phase ph) {
   static const char* N[] = {"bg_night", "bg_dawn", "bg_day", "bg_dusk"};
   const Sheet& s = sheetGet(N[ph]);
-  return (s.px && s.n == 1 && s.w * 2 == W && s.h * 2 == SH) ? &s : nullptr;
+  return (s.px && s.n == 1 && s.w * 2 == W && s.h * 2 == ART_H) ? &s : nullptr;
 }
 
-// Copies the painted background into the cache at 2x. Overcast weather greys the sky the same way
-// the drawn sky is greyed, more toward the top; the ground only dims a little in rain and storms.
-void buildFromArt(const Sheet& a, WeatherKind wx) {
+// Copies the painted background into the cache at 2x, along the bottom of the scene. Overcast
+// weather greys the sky the same way the drawn sky is greyed, more toward the top; the ground only
+// dims a little in rain and storms. On a taller frame (SCENE_EXTRA) the sky above the painting is
+// carried on: each column blends from the drawn sky's top colour down into the painting's top row.
+void buildFromArt(const Sheet& a, WeatherKind wx, Phase ph) {
   bool grey = wx == WX_CLOUDS || wx == WX_RAIN || wx == WX_SNOW || wx == WX_FOG || wx == WX_STORM;
   uint16_t gray = hex(wx == WX_STORM ? 0x2a2838 : 0x5a5878);
-  int skyRows = (HORIZON - SCENE_Y0) / 2;
+  int skyRows = (HORIZON - SCENE_Y0 - SCENE_EXTRA) / 2;
+  if (SCENE_EXTRA) {
+    static const uint32_t TOP[] = {0x070514, 0x2a1a5a, 0x3a4ad0, 0x2a0f4a};
+    uint16_t top = hex(TOP[ph]);
+    if (grey) top = blend(top, gray, wx == WX_CLOUDS ? 90 : 160);
+    constexpr int ER = SCENE_EXTRA / 2;
+    // The painting's top edge, averaged over its top two rows (per column it would drag any star
+    // painted there into a streak).
+    uint32_t r = 0, g = 0, bl = 0, n = 0;
+    for (int y = 0; y < 2 && y < a.h; y++)
+      for (int x = 0; x < a.w; x++, n++) {
+        uint16_t c = a.px[y * a.w + x];
+        r += c >> 11; g += (c >> 5) & 63; bl += c & 31;
+      }
+    uint16_t edge = n ? (uint16_t)(((r / n) << 11) | ((g / n) << 5) | (bl / n)) : top;
+    if (grey) edge = blend(edge, gray, wx == WX_CLOUDS ? 90 : 160);
+    for (int x = 0; x < a.w; x++) {
+      for (int y = 0; y < ER; y++) {
+        // seven bands, ordered-dithered between them like the drawn sky
+        float q = (y + 1) * 7.f / ER;
+        int band = (int)q;
+        static const float B[4] = {0.125f, 0.625f, 0.875f, 0.375f};
+        int k = band + (q - band > B[(x & 1) * 2 + (y & 1)] ? 1 : 0);
+        cblock(x * 2, SCENE_Y0 + y * 2, blend(top, edge, (uint8_t)(k >= 7 ? 255 : k * 255 / 7)));
+      }
+    }
+  }
   for (int y = 0; y < a.h; y++) {
     int amt = 0;
     if (grey) {
@@ -104,7 +133,7 @@ void buildFromArt(const Sheet& a, WeatherKind wx) {
     for (int x = 0; x < a.w; x++) {
       uint16_t c = a.px[y * a.w + x];
       if (amt) c = blend(c, gray, (uint8_t)amt);
-      cblock(x * 2, SCENE_Y0 + y * 2, c);
+      cblock(x * 2, SCENE_Y0 + SCENE_EXTRA + y * 2, c);
     }
   }
 }
@@ -149,16 +178,16 @@ void buildBodies(Phase ph, WeatherKind wx) {
     uint16_t planet = ph == PH_DAY ? hex(0x5ad0c8) : hex(0xb05a9a);
     for (int y = -26; y <= 26; y += 2)
       for (int x = -26; x <= 26; x += 2)
-        if (x * x + y * y <= 26 * 26 && 104 + y < HORIZON)
-          cblock((64 + x) & ~1, (104 + y) & ~1,
+        if (x * x + y * y <= 26 * 26 && HORIZON - 8 + y < HORIZON)
+          cblock((64 + x) & ~1, (HORIZON - 8 + y) & ~1,
                  ((y / 6) & 1) ? planet : blend(planet, hex(0xffffff), 50));
     for (int a = 0; a < 360; a += 2) {
       float r = a * 3.14159f / 180.f;
-      int x = 64 + (int)(44 * cosf(r)), y = 102 + (int)(7 * sinf(r));
+      int x = 64 + (int)(44 * cosf(r)), y = HORIZON - 10 + (int)(7 * sinf(r));
       if (y < HORIZON && (sinf(r) > 0 || x < 38 || x > 90)) cblock(x & ~1, y & ~1, hex(0xf0e0b0));
     }
     if (clear) {
-      int sx = ph == PH_DAY ? 270 : (ph == PH_DAWN ? 300 : 20), sy = ph == PH_DAY ? 48 : 98;
+      int sx = ph == PH_DAY ? 270 : (ph == PH_DAWN ? 300 : 20), sy = ph == PH_DAY ? 48 : HORIZON - 14;
       cdisc(sx, sy, ph == PH_DAY ? 8 : 12, ph == PH_DAY ? hex(0xfffff0) : hex(0xffb060));
     }
   }
@@ -230,7 +259,7 @@ void sceneDraw(const World& w, float hour, uint32_t ms) {
   if (key != cacheKey || artPx != cacheArt) {
     nDots = 0;
     if (art) {
-      buildFromArt(*art, wx);
+      buildFromArt(*art, wx, ph);
       artBodies(ph, wx);
     } else {               // no painted background: draw one
       buildSky(ph, wx);
@@ -285,7 +314,7 @@ void sceneDraw(const World& w, float hour, uint32_t ms) {
   }
   if (wx == WX_FOG) {
     for (int i = 0; i < 3; i++) {
-      int y = SCENE_Y0 + 40 + i * 24 + (int)(3 * sinf(t * 0.5f + i));
+      int y = SCENE_Y0 + SCENE_EXTRA + 40 + i * 24 + (int)(3 * sinf(t * 0.5f + i));
       rectBlend(0, y, W, 14, hex(0xd8d0e8), 90);
     }
   }

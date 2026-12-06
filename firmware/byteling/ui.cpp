@@ -106,6 +106,9 @@ struct Touch {
 } tc;
 uint32_t pokeCool = 0;
 constexpr int WHEEL_ROW = 36, DRAG_STEP = 26;
+// Rows shown above and below the touch wheel's middle row: 1 on the 172-row boards, more when the
+// scene is taller.
+constexpr int WHEEL_SIDE = ((SCENE_Y1 - SCENE_Y0 - 4) / 2 - 18) / WHEEL_ROW;
 
 float sinT(float hz, float ph = 0) { return sinf((now / 1000.f) * 6.2832f * hz + ph); }
 
@@ -762,7 +765,7 @@ void drawMenuWheel() {
   drawWorld();
   int top = SCENE_Y0 + 2, h = SCENE_Y1 - SCENE_Y0 - 4, mid = (SCENE_Y0 + SCENE_Y1) / 2;
   panel(14, top, W - 28, h);
-  for (int d = -1; d <= 1; d++) {
+  for (int d = -WHEEL_SIDE; d <= WHEEL_SIDE; d++) {
     int i = menuSel + d;
     if (i < 0 || i >= menuCount) continue;
     int ry = mid + d * WHEEL_ROW;
@@ -773,8 +776,8 @@ void drawMenuWheel() {
     }
     textCentered(W / 2, ry - 7, menuItems[i], d == 0 ? C_TEXT : C_DIM);
   }
-  if (menuSel > 1) textCentered(W - 30, top + 4, "^", C_DIM);
-  if (menuSel < menuCount - 2) textCentered(W - 30, top + h - 18, "V", C_DIM);
+  if (menuSel > WHEEL_SIDE) textCentered(W - 30, top + 4, "^", C_DIM);
+  if (menuSel < menuCount - 1 - WHEEL_SIDE) textCentered(W - 30, top + h - 18, "V", C_DIM);
   char b[8];
   snprintf(b, sizeof b, "%d/%d", menuSel + 1, menuCount);
   text(22, top + 4, b, C_DIM, 1);
@@ -784,8 +787,12 @@ void drawMenu() {
   if (touchUi) { drawMenuWheel(); return; }
   refreshSettings();
   drawWorld();
-  int x = 28, y = SCENE_Y0 + 3, w = W - 56, rows = 5;
-  panel(x, y, w, 18 + rows * 18 + 4);
+  // As many rows as the scene has room for (5 on the 172-row boards, where the panel stays that
+  // size; on a taller scene it fits a short list, so the pet still shows under it).
+  constexpr int rows = (SCENE_Y1 - SCENE_Y0 - 26) / 18;
+  int x = 28, y = SCENE_Y0 + 3, w = W - 56;
+  int shown = SCENE_EXTRA && menuCount < rows ? menuCount : rows;
+  panel(x, y, w, 18 + shown * 18 + 4);
   text(x + 8, y + 4, menuTitle, C_GOLD);
   if (menuSel < menuTop) menuTop = menuSel;
   if (menuSel >= menuTop + rows) menuTop = menuSel - rows + 1;
@@ -1602,9 +1609,14 @@ bool touchInput(Input& in) {
       }
       int mid = (SCENE_Y0 + SCENE_Y1) / 2;
       if (tap && inScene) {
-        if (y < mid - WHEEL_ROW / 2) { if (menuSel > 0) menuSel--; }
-        else if (y > mid + WHEEL_ROW / 2) { if (menuSel < menuCount - 1) menuSel++; }
-        else in.press = true;
+        // A row above or below moves it to the middle; the middle row picks.
+        int d = (y - mid + (y >= mid ? WHEEL_ROW / 2 : -WHEEL_ROW / 2)) / WHEEL_ROW;
+        d = d < -WHEEL_SIDE ? -WHEEL_SIDE : d > WHEEL_SIDE ? WHEEL_SIDE : d;
+        if (d == 0) in.press = true;
+        else {
+          int sel = menuSel + d;
+          menuSel = sel < 0 ? 0 : sel >= menuCount ? menuCount - 1 : sel;
+        }
       } else if (in.swipe == 'R') {
         in.dbl = true;
       }

@@ -682,9 +682,9 @@ const World& hostWorld() { return gWorld; }
 // The logo over the name, while everything else starts.
 void bootSplash() {
   gfx::fill(gfx::hex(0x0b0718));
-  const int h = 84;
-  logo::draw((gfx::W - logo::width(h)) / 2, 18, h, gfx::hex(0x5af0ff));
-  gfx::textCentered(gfx::W / 2, 122, "BYTELING", gfx::hex(0x5af0ff), 3);
+  const int h = 84, dy = (gfx::H - 172) / 2;   // centred on taller frames
+  logo::draw((gfx::W - logo::width(h)) / 2, 18 + dy, h, gfx::hex(0x5af0ff));
+  gfx::textCentered(gfx::W / 2, 122 + dy, "BYTELING", gfx::hex(0x5af0ff), 3);
 }
 
 void setup() {
