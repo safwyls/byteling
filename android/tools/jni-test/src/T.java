@@ -49,6 +49,21 @@ public class T {
     String r = Core.command("petcommit " + crc.getValue());
     check(r.contains("\"ok\":true") && Core.command("state").contains("\"species\":\"hexmoth\""), "pet replaced via petput/petcommit: " + r);
     for (int i = 0; i < 5; i++) fr(false, false, false, false, now + 700);
+    // walking: no step counter, no energy; with one, 1000 steps give a point (up to full)
+    check(Core.addSteps(5000, now + 700) == 0, "no step counter: walking gives nothing");
+    Core.setStepsAvailable(true);
+    check(Core.addSteps(600, now + 700) == 0 && Core.command("state").contains("\"steps\":{\"on\":1,\"earned\":0,\"cap\":2,\"count\":600"),
+          "steps add up: " + Core.command("state").replaceAll(".*(\"steps\":\\{[^}]*\\}).*", "$1"));
+    check(Core.addSteps(900, now + 700) == 1 && Core.command("state").contains("\"energy\":4"), "1000 steps: one energy point (now full)");
+    check(Core.command("settings").contains("\"steps\":1,\"canSteps\":1"), "settings say walking is on");
+    // energy treats: one arrives from the board, then used from the API
+    Core.giftReceived("BOARDPET", 2);
+    check(Core.command("state").contains("\"energyTreats\":1"), "energy treat received over JNI");
+    Core.pollEvents();
+    boolean sent = Core.giftOut(1, 2);
+    String gev = Core.pollEvents();
+    check(!sent || (gev != null && gev.contains("gift 1 energy")), "giftOut sends a gift event: " + gev);
+    check(!Core.giftOut(1, 2), "a second gift within 20 minutes is refused");
     check(Core.speciesSheet(6).equals("hexmoth"), "species sheet lookup");
     int[] px = Core.sheetFrame("hexmoth", 0);
     check(px != null && px[0] == 48 && px[1] == 48 && px.length == 2 + 48 * 48, "sprite frame for the hub (48x48 ARGB)");

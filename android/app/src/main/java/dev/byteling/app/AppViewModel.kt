@@ -19,6 +19,7 @@ import org.json.JSONObject
 
 private const val ITEM_TREAT = 0
 private const val ITEM_PILL = 1
+private const val ITEM_ENERGY = 2
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val ctx: Context get() = getApplication()
@@ -132,14 +133,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     } else nearby.answer(uid, accept, seed, card)
                 }
                 "gift" -> {
-                    // gift <uid> treat|pill NAME
+                    // gift <uid> treat|pill|energy NAME
                     val f = line.split(' ', limit = 4)
                     val uid = f.getOrNull(1)?.toLongOrNull() ?: continue
                     val what = f.getOrNull(2) ?: continue
                     if (uid == 1L) {
                         if (board.status.value == BoardLink.Status.CONNECTED) board.send("gift $what ${f.getOrElse(3) { "" }}")
                         else say("No board connected")
-                    } else nearby.gift(uid, if (what == "pill") ITEM_PILL else ITEM_TREAT, Core.linkCard())
+                    } else nearby.gift(uid, when (what) { "pill" -> ITEM_PILL; "energy" -> ITEM_ENERGY; else -> ITEM_TREAT }, Core.linkCard())
                 }
                 "sync" -> viewModelScope.launch { say(if (Weather.refresh()) "Weather updated" else "Couldn't get the weather") }
             }
@@ -270,6 +271,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun giftToBoard(item: String) {
         board.send("gift $item ${Core.petName()}")
         say("Sent a $item to the board")
+    }
+
+    /** Energy is what battles cost, so this one goes through the pet's LINK gift limit (one gift
+     *  every 20 minutes); the gift reaches the board as a "gift 1 energy" event. */
+    fun giftEnergyToBoard() {
+        if (board.status.value != BoardLink.Status.CONNECTED) { say("No board connected"); return }
+        if (Core.giftOut(1, ITEM_ENERGY)) say("Sent an energy treat to the board")
+        else say("One gift every 20 minutes")
     }
 
     // ---- pet transfer (copies the whole pet record; the receiving side's pet is replaced) ----

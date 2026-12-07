@@ -46,6 +46,7 @@ MenuId menuId;
 const char* menuTitle = "";
 char menuItems[16][24];
 int menuCount = 0, menuSel = 0, menuTop = 0;
+UiAct feedActs[4];   // the feed menu's rows (treats and energy only show when it has some)
 uint32_t peerUid = 0;
 char peerName[12] = "";
 
@@ -332,6 +333,12 @@ ActResult doAct(UiAct a) {
       if (r == ACT_OK) startAnim(A_HEAL, T_PILL, 4);
       else refusal(r);
       break;
+    case UA_ENERGY:
+      r = petUseItem(*P, ITEM_ENERGY);
+      if (r == ACT_OK) startAnim(A_EAT, T_ENERGY, 5, "ENERGY UP!");
+      else if (r == ACT_NOT_NEEDED) message("ENERGY'S", "ALREADY FULL");
+      else refusal(r);
+      break;
     case UA_MEDIC:
       r = petMedic(*P);
       if (r == ACT_OK) startAnim(A_HEAL, T_PILL, 4);
@@ -395,11 +402,14 @@ void openMenu(MenuId id, const char* title) {
     case M_FEED:
       addItem("MEAT");
       addItem("PROTEIN");
-      if (P->items[ITEM_TREAT]) { snprintf(b, sizeof b, "TREAT X%d", P->items[ITEM_TREAT]); addItem(b); }
+      feedActs[0] = UA_MEAT;
+      feedActs[1] = UA_PROTEIN;
+      if (P->items[ITEM_TREAT]) { feedActs[menuCount] = UA_TREAT; snprintf(b, sizeof b, "TREAT X%d", P->items[ITEM_TREAT]); addItem(b); }
+      if (P->energyTreats) { feedActs[menuCount] = UA_ENERGY; snprintf(b, sizeof b, "ENERGY X%d", P->energyTreats); addItem(b); }
       break;
     case M_BATTLE: addItem("VS WILD"); addItem("VS FRIEND (LORA)"); break;
     case M_SETTINGS: buildSettings(); break;
-    case M_PEER: addItem("BATTLE"); addItem("GIFT TREAT"); addItem("GIFT PILL"); break;
+    case M_PEER: addItem("BATTLE"); addItem("GIFT TREAT"); addItem("GIFT PILL"); addItem("GIFT ENERGY"); break;
     case M_NEWEGG: addItem("NO, KEEP IT"); addItem("YES, START OVER"); break;
   }
   go(S_MENU);
@@ -449,9 +459,7 @@ void menuSelect() {
   int i = menuSel;
   switch (menuId) {
     case M_FEED:
-      if (i == 0) doAct(UA_MEAT);
-      else if (i == 1) doAct(UA_PROTEIN);
-      else doAct(UA_TREAT);
+      if (i < 4) doAct(feedActs[i]);
       break;
     case M_BATTLE:
       if (i == 0) cpuBattle();
@@ -465,11 +473,12 @@ void menuSelect() {
         waitUntil = now + 20000;
         go(S_LINK);
       } else {
-        if (!hostLinkGift(peerUid, i == 1 ? ITEM_TREAT : ITEM_PILL)) {
+        uint8_t item = (uint8_t)(i - 1);   // GIFT TREAT, GIFT PILL, GIFT ENERGY
+        if (!hostLinkGift(peerUid, item)) {
           message("ONE GIFT EVERY", "20 MINUTES", 1800, S_LINK);
           break;
         }
-        petLog(*P, EV_GIFT_OUT, i == 1 ? ITEM_TREAT : ITEM_PILL);
+        petLog(*P, EV_GIFT_OUT, item);
         hostSave();
         message("GIFT SENT!", peerName, 1800, S_LINK);
       }
@@ -594,7 +603,7 @@ void drawStatus() {
       } else {
         text(x, y + 14, "FINAL FORM", 0, 2);
       }
-      snprintf(b, sizeof b, "TREATS %d   PILLS %d", P->items[ITEM_TREAT], P->items[ITEM_PILL]);
+      snprintf(b, sizeof b, "TREAT %d  PILL %d  ENERGY %d", P->items[ITEM_TREAT], P->items[ITEM_PILL], P->energyTreats);
       text(x, y + 56, b, 0);
       break;
     }
@@ -1029,6 +1038,7 @@ ActResult uiDo(UiAct a) {
       case UA_PROTEIN: r = petFeedProtein(*P); break;
       case UA_TREAT: r = petUseItem(*P, ITEM_TREAT); break;
       case UA_PILL: r = petUseItem(*P, ITEM_PILL); break;
+      case UA_ENERGY: r = petUseItem(*P, ITEM_ENERGY); break;
       case UA_CLEAN: r = petClean(*P); break;
       case UA_LIGHTS_ON: petSetLights(*P, true); break;
       case UA_LIGHTS_OFF: petSetLights(*P, false); break;
@@ -1041,8 +1051,8 @@ ActResult uiDo(UiAct a) {
 }
 
 const char* uiActName(UiAct a) {
-  static const char* N[] = {"meat", "protein", "treat", "pill", "clean", "lights_on", "lights_off", "medic"};
-  return N[a];
+  static const char* N[UA_COUNT] = {"meat", "protein", "treat", "pill", "clean", "lights_on", "lights_off", "medic", "energy"};
+  return a < UA_COUNT ? N[a] : "?";
 }
 
 void uiLinkChallenged(const LinkPeer& from) {
@@ -1066,7 +1076,9 @@ void uiLinkDeclined() {
 }
 
 void uiGiftReceived(const char* fromName, uint8_t item) {
-  if (item < ITEM_COUNT && P->items[item] < 99) P->items[item]++;
+  uint8_t* n = petItems(*P, item);
+  if (!n) return;   // a gift this version doesn't know
+  if (*n < 99) (*n)++;
   petLog(*P, EV_GIFT_IN, item);
   hostSave();
   if (scr == S_HOME) {

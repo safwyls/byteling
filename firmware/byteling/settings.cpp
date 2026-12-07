@@ -5,6 +5,7 @@
 static_assert(offsetof(Settings, bootScreen) == SETTINGS_V1_SIZE, "older saves must still line up");
 static_assert(offsetof(Settings, battCal) == 266, "battCal took the spare bytes");
 static_assert(offsetof(Settings, music) == 268 && sizeof(Settings) == 272, "music: the first field past 268");
+static_assert(offsetof(Settings, stepsOff) == 269, "stepsOff: in music's word (still zero in older saves)");
 
 Settings gSettings;
 
@@ -25,6 +26,7 @@ void settingsDefaults(Settings& s) {
   s.tiltOff = 0;
   s.battCal = 0;
   s.music = 0;
+  s.stepsOff = 0;
 }
 
 bool settingsFromBytes(Settings& out, const void* data, size_t n) {

@@ -59,6 +59,8 @@ struct RtcState {
   uint8_t coldGap; // started from cold (power lost, reset): the time off is skipped once the clock is back
   uint8_t paused;  // the battery went flat: the pet is on hold from pausedAt (game time)
   int64_t pausedAt;
+  uint8_t stepping;    // the IMU was left counting steps when it went to sleep
+  uint32_t stepsSeen;  // the IMU's step count when last read
 };
 constexpr uint32_t RTC_MAGIC = 0xB7C10C01u;
 RTC_DATA_ATTR RtcState gRtc;
@@ -200,6 +202,8 @@ void loadAll() {
     int64_t r = realNow();
     gRtc.paused = 0;
     gRtc.coldGap = 0;
+    gRtc.stepping = 0;
+    gRtc.stepsSeen = 0;
     if (r < 1700000000 && clock) {
       gRtc.offset = (int64_t)clock - r;  // carry on from the last save
       gRtc.real = clockReal;             // a real time then means the gap since is real...
@@ -237,6 +241,52 @@ void tickPet() {
   }
 }
 
+// ---- steps -------------------------------------------------------------------------
+// The IMU's pedometer keeps a running count (in sleep too, when it was left counting). What's
+// new since the last reading waits in gStepsPending until the pet is up to date (applySteps).
+uint32_t gStepsPending = 0;
+
+void stepsRead(uint32_t count) {
+  uint32_t d = count >= gRtc.stepsSeen ? count - gRtc.stepsSeen : count;  // it started over from 0
+  gRtc.stepsSeen = count;
+  if (stepsActive() && !gRtc.paused) gStepsPending += d;
+}
+
+// Read the count straight from the IMU (with the IMU task stopped, or before it starts).
+void stepsPoll() {
+  uint32_t n;
+  if (imuSteps(n)) stepsRead(n);
+}
+
+void applySteps() {
+  if (!gStepsPending) return;
+  uint32_t n = gStepsPending;
+  gStepsPending = 0;
+  int got = petAddSteps(gPet, n);
+  Serial.printf("steps: %lu walked, +%d energy (%u of %u today, %u toward the next)\n", (unsigned long)n, got,
+                gPet.stepEnergy, petStepCap(gPet), gPet.stepCount);
+  if (got) hostSave();  // the progress alone rides along with the next save
+}
+
+// Before sleep: leave the IMU counting steps, or off. Returns whether it's counting.
+bool imuSleepSteps() {
+  gRtc.stepping = 0;
+  if (stepsActive() && !gRtc.paused && imuPedometerSleep()) {
+    gRtc.stepping = 1;
+    gRtc.stepsSeen = 0;  // setting it up zeroed the count
+    return true;
+  }
+  imuStandby();
+  return false;
+}
+
+// A flat battery: stop the IMU counting (nothing walked counts while the pet is on hold).
+void imuStepsOff() {
+  if (!gRtc.stepping) return;
+  imuStandby();
+  gRtc.stepping = 0;
+}
+
 // ---- LED -------------------------------------------------------------------------
 void setLed(uint8_t r, uint8_t g, uint8_t b) {
 #if HAS_RGB_LED
@@ -261,11 +311,12 @@ bool bootDown() {
 
 // ---- IMU and touch sampling (core 0, 100 Hz) -------------------------------------------
 // They share the I2C bus, so one task reads both.
-struct ImuShared { float gx; float joltPeak; bool tDown; int16_t tx, ty; };
-ImuShared gImu = {0, 0, false, 0, 0};
+struct ImuShared { float gx; float joltPeak; bool tDown; int16_t tx, ty; uint32_t steps; bool stepsNew; };
+ImuShared gImu = {0, 0, false, 0, 0, 0, false};
 portMUX_TYPE gMux = portMUX_INITIALIZER_UNLOCKED;
 TaskHandle_t gImuTask = nullptr;
 bool gImuOk = false, gTouchOk = false;
+volatile bool gImuHold = false, gImuHeld = false;   // going to sleep: the task stops between reads
 
 void imuTask(void*) {
   float lp[3] = {0, 0, 0}, gx = 0;
@@ -274,6 +325,7 @@ void imuTask(void*) {
   TickType_t last = xTaskGetTickCount();
   for (;;) {
     vTaskDelayUntil(&last, pdMS_TO_TICKS(10));
+    if (gImuHold) { gImuHeld = true; vTaskSuspend(nullptr); continue; }
     tick++;
     // Touch: when the controller signals, and every 20 ms anyway (cheap, and doesn't depend on
     // how the INT line behaves while a finger rests).
@@ -286,6 +338,14 @@ void imuTask(void*) {
       portEXIT_CRITICAL(&gMux);
     }
     if (!gImuOk) continue;
+    if (tick % 500 == 0) {  // the pedometer's count, every 5 s (this task owns the bus)
+      uint32_t n;
+      if (imuSteps(n)) {
+        portENTER_CRITICAL(&gMux);
+        if (n != gImu.steps) { gImu.steps = n; gImu.stepsNew = true; }
+        portEXIT_CRITICAL(&gMux);
+      }
+    }
     float a[3], g[3];
     if (!imuRead(a, g)) continue;
     float s[3] = {a[IMU_GX_SRC] * IMU_GX_SIGN, a[IMU_GY_SRC] * IMU_GY_SIGN, a[IMU_GZ_SRC] * IMU_GZ_SIGN};
@@ -432,8 +492,8 @@ void c6WakePinsOff() {
     if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_TIMER) {
       float v = readBatteryV();
       bool low = v > 2.5f && v < LOW_BATT_V + 0.08f;
-      if (low) petPause();   // it can't wake for calls like this: the pet waits
-      else { petResume(); tickPet(); }
+      if (low) { petPause(); imuStepsOff(); }   // it can't wake for calls like this: the pet waits
+      else { petResume(); tickPet(); if (gRtc.stepping) { stepsPoll(); applySteps(); } }
       saveNow();
       cardSleepWake(cardTick(v));
       bool calling = petCalling(gPet) && gPet.alive;
@@ -455,6 +515,12 @@ void c6WakePinsOff() {
 // manual: put to sleep with the button (held 3 s, or after the screen was turned off with it).
 void powerOff(bool manual = false) {
   Serial.printf("byteling: going to sleep%s\n", manual ? " (button)" : "");
+  if (gImuTask) {   // stop the IMU task between reads (suspended mid-transfer, it would keep the bus)
+    gImuHold = true;
+    for (int i = 0; i < 50 && !gImuHeld; i++) delay(1);
+    vTaskSuspend(gImuTask);
+  }
+  if (gImuOk) { stepsPoll(); applySteps(); }
   saveNow();
   cardBeforeSleep(cardTick());
   bleAnnounceSleep();
@@ -462,7 +528,6 @@ void powerOff(bool manual = false) {
   lcdBacklight(0);  // off at once: a fade looks stepped on this backlight
   gBacklight = 0;
   lcdSleep();
-  if (gImuTask) vTaskSuspend(gImuTask);
   bleShutdown();
   netShutdown();
   while (bootDown()) delay(10);  // wait for release, or we'd wake at once
@@ -474,16 +539,17 @@ void powerOff(bool manual = false) {
   digitalWrite(PIN_TP_RST, LOW);
   gRtc.called = petCalling(gPet) && gPet.alive;   // a call that's already on doesn't wake it again
   gRtc.wakes = 0;
-  if (manual) {
-    if (gImuOk) imuStandby();
+  if (manual) {   // only BOOT wakes it: the IMU is free to count steps
+    if (gImuOk) imuSleepSteps();
     gImuOk = false;
-  } else {
+  } else {         // motion wakes it (that resets the IMU, so no step counting in this sleep)
+    gRtc.stepping = 0;
     gRtc.wom = gImuOk && imuWakeOnMotion(WAKE_MOTION_MG);
     gImuOk = gRtc.wom;
   }
   c6Sleep(manual);
 #else
-  if (gImuOk) imuStandby();
+  if (gImuOk) imuSleepSteps();
 #endif
   gRtc.wakes = 0;
   deepSleep(petCalling(gPet));
@@ -496,12 +562,14 @@ void timerWake() {
   float v = readBatteryV();
   if (v > 2.5f && v < LOW_BATT_V + 0.08f) {  // still flat (with a margin, or it would bounce): stay asleep
     petPause();
+    imuStepsOff();
     saveNow();
     if (gRtc.wom) gImuOk = true;
     deepSleep(false);
   }
   petResume();
   tickPet();
+  if (gRtc.stepping) { stepsPoll(); applySteps(); }  // walked since the last check
   bool calling = petCalling(gPet) && gPet.alive;
   saveNow();
 #if !BOARD_C6
@@ -656,6 +724,8 @@ bool hostLedFlash(int n) {
 }
 
 // ---- host hooks (host.h, api.h) ----------------------------------------------------------
+bool hostCountsSteps() { return gImuOk || gRtc.stepping; }
+
 void hostSave() {
   if (!gDirty) gDirtyAt = millis();
   gDirty = true;
@@ -778,8 +848,10 @@ void setup() {
     if (v > 2.5f && v < LOW_BATT_V) {
       Serial.printf("byteling: battery at %.2f V, too low to start; charge it\n", v);
       petPause();
+      imuStepsOff();
       saveNow();
 #if BOARD_C6
+      gRtc.stepping = 0;
       gImuOk = imuBegin();
       gRtc.wom = gImuOk && imuWakeOnMotion(WAKE_MOTION_MG);
       gImuOk = gRtc.wom;
@@ -815,7 +887,11 @@ void setup() {
   cardRelease();   // C6: give its RAM back before Wi-Fi and BLE start (it mounts again when used)
   if (!storeBegin()) Serial.println("byteling: no sprite storage (S3: app3M_fat9M_16MB scheme; C6: partitions.csv); custom sprites off");
 
+  if (gRtc.stepping) stepsPoll();   // walked while it slept (imuBegin resets the count)
   gImuOk = imuBegin();
+  gRtc.stepping = 0;
+  gRtc.stepsSeen = 0;
+  if (gImuOk && !imuPedometer()) Serial.println("imu: pedometer didn't start; no step counting");
   gTouchOk = touchBegin();
   uiSetTouch(gTouchOk);
   if (gImuOk) {
@@ -881,6 +957,17 @@ void loop() {
   webPoll();
   blePoll();
   tickPet();
+  {
+    uint32_t n;
+    bool fresh;
+    portENTER_CRITICAL(&gMux);
+    n = gImu.steps;
+    fresh = gImu.stepsNew;
+    gImu.stepsNew = false;
+    portEXIT_CRITICAL(&gMux);
+    if (fresh) stepsRead(n);
+    applySteps();
+  }
 #if RADIO_ON_DEMAND
   // On USB it stays up (the web page reachable, as before); on the battery, only while it's used.
 #if HAS_PMU

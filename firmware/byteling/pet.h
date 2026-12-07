@@ -22,12 +22,14 @@ struct Event {
 };
 constexpr int EVENT_LOG = 24;
 
-enum Item : uint8_t { ITEM_TREAT, ITEM_PILL, ITEM_COUNT };
+// Gifts. Their numbers travel between boards and phones (ESP-NOW, LoRa, BLE): only append.
+enum Item : uint8_t { ITEM_TREAT, ITEM_PILL, ITEM_ENERGY, ITEM_COUNT };
 
 struct Pet {
   uint32_t magic;
   uint16_t version, generation;
-  uint8_t species, alive, death, _p0;
+  uint8_t species, alive, death;
+  uint8_t energyTreats;           // ITEM_ENERGY gifts held (in what was padding: older saves read 0)
   uint32_t ageMin, stageMin;      // game minutes alive / in this form
   uint32_t born, lastTick;        // unix seconds (game clock)
   uint16_t weight;
@@ -43,10 +45,13 @@ struct Pet {
   uint16_t neglectMin;            // minutes with both hunger and strength empty
   uint16_t energyT;               // minutes of sleep until the next energy point
   uint8_t asleep, lightsOn;
-  uint8_t items[ITEM_COUNT];      // gifts received
+  uint8_t items[2];               // treats and pills held (energy treats: energyTreats; see petItems)
   uint32_t seed;
   Event log[EVENT_LOG];
-  uint8_t logHead, _p1[3];
+  uint8_t logHead;
+  // Walking (in what was padding, so older saves read zero and the layout stays the same):
+  uint8_t stepEnergy;             // energy points earned from steps since the pet last woke
+  uint16_t stepCount;             // steps toward the next one
 };
 
 // The pet record travels between the board and the phone app as raw bytes, so its layout
@@ -99,9 +104,21 @@ uint16_t petAgeDays(const Pet& p);
 
 ActResult petFeedMeat(Pet& p);
 ActResult petFeedProtein(Pet& p);
-ActResult petUseItem(Pet& p, Item it);
+ActResult petUseItem(Pet& p, Item it);       // an energy treat gives one energy point
+uint8_t* petItems(Pet& p, uint8_t it);       // how many of a gift it holds (nullptr: no such item)
+uint8_t petItemCount(const Pet& p, uint8_t it);
+const char* itemName(uint8_t it);            // "treat", "pill", "energy" (API and app words)
+int itemFromName(const char* s);             // -1 if unknown
 ActResult petClean(Pet& p);
 ActResult petMedic(Pet& p);
+
+// Walking tops energy up between sleeps: one point per STEPS_PER_ENERGY steps, at most half the
+// form's full energy per day (the allowance resets when the pet wakes). Steps don't bank: none
+// count while energy is full or the day's allowance is used up. Returns the points gained.
+constexpr uint16_t STEPS_PER_ENERGY = 1000;
+int petAddSteps(Pet& p, uint32_t steps);
+uint8_t petMaxEnergy(const Pet& p);
+uint8_t petStepCap(const Pet& p);            // energy points walking can give per day
 void petSetLights(Pet& p, bool on);
 void petTrained(Pet& p, bool success);
 // Applies a finished battle. Returns true if the pet got injured.

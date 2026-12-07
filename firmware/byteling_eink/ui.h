@@ -15,7 +15,8 @@ struct Input {
   uint32_t ms;
 };
 
-enum UiAct : uint8_t { UA_MEAT, UA_PROTEIN, UA_TREAT, UA_PILL, UA_CLEAN, UA_LIGHTS_ON, UA_LIGHTS_OFF, UA_MEDIC };
+enum UiAct : uint8_t { UA_MEAT, UA_PROTEIN, UA_TREAT, UA_PILL, UA_CLEAN, UA_LIGHTS_ON, UA_LIGHTS_OFF, UA_MEDIC, UA_ENERGY };
+constexpr int UA_COUNT = UA_ENERGY + 1;   // actions, in the API's "act" order (append only)
 
 void uiInit(Pet* pet);
 // Updates and draws into the canvas (canvas.h). Returns true if the picture may have changed.

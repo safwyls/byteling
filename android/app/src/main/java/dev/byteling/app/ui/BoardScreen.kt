@@ -195,13 +195,16 @@ fun BoardPetCard(s: JSONObject) {
             }
         }
         StatText("Energy", s.optInt("energy").toString())
+        s.optJSONObject("steps")?.takeIf { it.optInt("on") != 0 && it.optInt("cap") > 0 }?.let { w ->
+            StatText("Walked today", "${w.optInt("earned")}/${w.optInt("cap")} energy · ${w.optInt("count")}/${w.optInt("per")} steps")
+        }
         StatText("Age · weight · gen", "${s.optLong("ageMin") / 1440}d · ${s.optInt("weight")}g · ${s.optInt("generation")}")
         StatText("Battles (this form)", "${s.optInt("wins")}/${s.optInt("battles")} won")
         StatText("Lifetime", "${s.optInt("totalWins")}/${s.optInt("totalBattles")} won")
         StatText("Care mistakes", s.optInt("mistakes").toString())
         val ev = s.optLong("evolveInMin", -1)
         StatText("Next form", when { ev < 0 -> "final form"; ev == 0L -> "when it's ready"; ev >= 1440 -> "${ev / 1440}d ${ev % 1440 / 60}h"; ev >= 60 -> "${ev / 60}h ${ev % 60}m"; else -> "$ev min" })
-        StatText("Treats · pills", "${s.optInt("treats")} · ${s.optInt("pills")}")
+        StatText("Treats · pills · energy", "${s.optInt("treats")} · ${s.optInt("pills")} · ${s.optInt("energyTreats")}")
         val w = s.optJSONObject("weather")
         if (w != null && w.optInt("code", -1) >= 0) StatText("Weather", tempText(w.optDouble("temp"), w.optInt("tempf") != 0) + (w.optString("place").takeIf { it.isNotEmpty() }?.let { " in $it" } ?: ""))
         val batt = s.optInt("batt", -1)
@@ -219,6 +222,7 @@ fun CareCard(vm: AppViewModel?, s: JSONObject) {
             FilledTonalButton(onClick = { vm?.boardAct("protein") }) { Text("Protein") }
             FilledTonalButton(onClick = { vm?.boardAct("treat") }) { Text("Treat") }
             FilledTonalButton(onClick = { vm?.boardAct("pill") }) { Text("Pill") }
+            FilledTonalButton(onClick = { vm?.boardAct("energy") }) { Text("Energy treat") }
             FilledTonalButton(onClick = { vm?.boardAct("clean") }) { Text("Clean") }
             FilledTonalButton(onClick = { vm?.boardAct("medic") }) { Text("Medicine") }
             FilledTonalButton(onClick = { vm?.boardAct(if (s.optInt("lights") != 0) "lights_off" else "lights_on") }) {
@@ -250,6 +254,7 @@ private fun SyncCard(vm: AppViewModel, busy: String?) {
                 Spacer(Modifier.width(8.dp))
                 FilledTonalButton(onClick = { vm.giftToBoard("pill") }, modifier = Modifier.weight(1f)) { Text("Gift a pill") }
             }
+            FilledTonalButton(onClick = { vm.giftEnergyToBoard() }, modifier = Modifier.fillMaxWidth()) { Text("Gift an energy treat") }
             OutlinedButton(onClick = { confirm = "toBoard" }, modifier = Modifier.fillMaxWidth()) { Text("Copy my phone's pet to the board") }
             OutlinedButton(onClick = { confirm = "toPhone" }, modifier = Modifier.fillMaxWidth()) { Text("Copy the board's pet to my phone") }
         }

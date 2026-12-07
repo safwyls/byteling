@@ -21,6 +21,10 @@ object Core {
     external fun frame(bitmap: Bitmap?, press: Boolean, dbl: Boolean, clear: Boolean, hold: Float,
                        tiltL: Boolean, tiltR: Boolean, jolt: Float, ms: Long, now: Long, tz: Int): Int
     external fun save()
+    /** Whether the phone has a step counter the app may read (shows walking in the game). */
+    external fun setStepsAvailable(on: Boolean)
+    /** Steps walked since the last call; returns the energy points walking gave the pet. */
+    external fun addSteps(steps: Long, now: Long): Int
     external fun setWeather(code: Int, tempC: Float, isDay: Boolean, place: String)
     /** LINK screen peers, one per line: "uid species strength effort power stage name" (uid 1 = the board). */
     external fun setPeers(text: String, boardConnected: Boolean)
@@ -28,6 +32,9 @@ object Core {
     external fun linkChallenged(uid: Long, species: Int, strength: Int, effort: Int, power: Int, stage: Int,
                                 name: String, seed: Long)
     external fun giftReceived(from: String, item: Int)
+    /** The phone's pet sends a gift (item 0 treat, 1 pill, 2 energy) outside LINK; false within
+     *  20 minutes of the last one. It goes out through pollEvents as a "gift" line. */
+    external fun giftOut(uid: Long, item: Int): Boolean
     /** "species strength effort power stage name", or "" without a live pet: what nearby phones see. */
     external fun linkCard(): String
     external fun linkBattle(species: Int, strength: Int, effort: Int, power: Int, name: String, seed: Long, iAmA: Boolean)

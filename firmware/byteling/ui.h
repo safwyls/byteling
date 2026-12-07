@@ -21,7 +21,8 @@ struct Input {
 };
 
 // Care actions that can also come from the web page or phone app.
-enum UiAct : uint8_t { UA_MEAT, UA_PROTEIN, UA_TREAT, UA_PILL, UA_CLEAN, UA_LIGHTS_ON, UA_LIGHTS_OFF, UA_MEDIC };
+enum UiAct : uint8_t { UA_MEAT, UA_PROTEIN, UA_TREAT, UA_PILL, UA_CLEAN, UA_LIGHTS_ON, UA_LIGHTS_OFF, UA_MEDIC, UA_ENERGY };
+constexpr int UA_COUNT = UA_ENERGY + 1;   // actions, in the API's "act" order (append only)
 
 void uiInit(Pet* pet);
 void uiSetTouch(bool on);                        // a touch screen: touch layouts and gestures

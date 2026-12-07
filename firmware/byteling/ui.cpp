@@ -563,6 +563,12 @@ ActResult doAct(UiAct a) {
       if (r == ACT_OK) startAnim(A_HEAL, T_PILL, 1800);
       else refusal(r);
       break;
+    case UA_ENERGY:
+      r = petUseItem(*P, ITEM_ENERGY);
+      if (r == ACT_OK) startAnim(A_EAT, T_ENERGY, 2400, "ENERGY UP!");
+      else if (r == ACT_NOT_NEEDED) message("ENERGY'S", "ALREADY FULL");
+      else refusal(r);
+      break;
     case UA_MEDIC:
       r = petMedic(*P);
       if (r == ACT_OK) startAnim(A_HEAL, T_PILL, 1800);
@@ -597,9 +603,10 @@ uint8_t nextDifficulty(uint8_t d) {
 // Settings rows, by what they do (the list changes with the board).
 enum SetId : uint8_t {
   SET_BATTERY, SET_CLOCK, SET_WIFI, SET_SPEED, SET_SLEEP, SET_BRIGHT, SET_FLIP, SET_WEATHER, SET_TEMP,
-  SET_LEVEL, SET_MORTAL, SET_BOOT, SET_TILT, SET_NEWEGG, SET_HISTORY, SET_CARD, SET_ABOUT, SET_SOUND, SET_MUSIC, SET_TEST_LED
+  SET_LEVEL, SET_MORTAL, SET_BOOT, SET_TILT, SET_NEWEGG, SET_HISTORY, SET_CARD, SET_ABOUT, SET_SOUND, SET_MUSIC, SET_TEST_LED, SET_STEPS
 };
 uint8_t setIds[MENU_MAX];
+UiAct feedActs[4];   // the feed menu's rows (treats and energy only show when it has some)
 void addSet(SetId id, const char* s) {
   if (menuCount < MENU_MAX) setIds[menuCount] = id;
   addItem(s);
@@ -644,6 +651,7 @@ void buildSettings() {
   addSet(SET_LEVEL, b);
   snprintf(b, sizeof b, "MORTAL %s", gSettings.mortal ? "ON" : "OFF");
   addSet(SET_MORTAL, b);
+  if (hostCountsSteps()) addSet(SET_STEPS, gSettings.stepsOff ? "STEPS OFF" : "STEPS ON");
   if (touchUi) {
     addSet(SET_BOOT, gSettings.bootScreen ? "BOOT: SCREEN" : "BOOT: MENUS");
     addSet(SET_TILT, gSettings.tiltOff ? "TILT OFF" : "TILT ON");
@@ -729,12 +737,15 @@ void openMenu(MenuId id, const char* title) {
     case M_FEED:
       addItem("MEAT");
       addItem("PROTEIN");
-      if (P->items[ITEM_TREAT]) { snprintf(b, sizeof b, "TREAT X%d", P->items[ITEM_TREAT]); addItem(b); }
+      feedActs[0] = UA_MEAT;
+      feedActs[1] = UA_PROTEIN;
+      if (P->items[ITEM_TREAT]) { feedActs[menuCount] = UA_TREAT; snprintf(b, sizeof b, "TREAT X%d", P->items[ITEM_TREAT]); addItem(b); }
+      if (P->energyTreats) { feedActs[menuCount] = UA_ENERGY; snprintf(b, sizeof b, "ENERGY X%d", P->energyTreats); addItem(b); }
       break;
     case M_TRAIN: addItem(touchUi ? "CHARGE" : "CHARGE (BOOT)"); addItem("SHAKE"); break;
     case M_BATTLE: addItem("VS WILD"); addItem("VS FRIEND (LINK)"); break;
     case M_SETTINGS: buildSettings(); break;
-    case M_PEER: addItem("BATTLE"); addItem("GIFT TREAT"); addItem("GIFT PILL"); break;
+    case M_PEER: addItem("BATTLE"); addItem("GIFT TREAT"); addItem("GIFT PILL"); addItem("GIFT ENERGY"); break;
     case M_NEWEGG: addItem("NO, KEEP IT"); addItem("YES, START OVER"); break;
     case M_BATTCAL: buildBattCal(); break;
     case M_CARD: buildCard(); break;
@@ -768,6 +779,7 @@ void cpuBattle() {
     if (petSpecies(*P).stage < ST_CHILD) message("TOO YOUNG", "TO BATTLE");
     else if (P->sick || P->injured) message("IT NEEDS", "MEDICINE FIRST");
     else if (P->asleep) message("ZZZ...", "IT'S ASLEEP");
+    else if (stepsActive() && P->stepEnergy < petStepCap(*P)) message("NO ENERGY", "WALK, SLEEP, PROTEIN");
     else message("NO ENERGY", "SLEEP OR PROTEIN");
     return;
   }
@@ -779,9 +791,7 @@ void menuSelect() {
   int i = menuSel;
   switch (menuId) {
     case M_FEED:
-      if (i == 0) doAct(UA_MEAT);
-      else if (i == 1) doAct(UA_PROTEIN);
-      else doAct(UA_TREAT);
+      if (i < 4) doAct(feedActs[i]);
       break;
     case M_TRAIN: {
       if (!P->alive || petSpecies(*P).stage < ST_BABY2) { message("TOO YOUNG", "TO TRAIN"); break; }
@@ -802,7 +812,7 @@ void menuSelect() {
         waitUntil = now + 15000;
         go(S_LINK);
       } else {
-        uint8_t item = i == 1 ? ITEM_TREAT : ITEM_PILL;
+        uint8_t item = (uint8_t)(i - 1);   // GIFT TREAT, GIFT PILL, GIFT ENERGY
         if (giftSending || !hostLinkGift(peerUid, item)) {
           message(giftSending ? "STILL SENDING" : "ONE GIFT EVERY", giftSending ? "THE LAST ONE" : "20 MINUTES", 1600, S_LINK);
           break;
@@ -904,6 +914,7 @@ void menuSelect() {
         case SET_TEMP: gSettings.tempF ^= 1; break;
         case SET_LEVEL: gSettings.difficulty = nextDifficulty(gSettings.difficulty); break;
         case SET_MORTAL: gSettings.mortal ^= 1; break;
+        case SET_STEPS: gSettings.stepsOff ^= 1; break;
         case SET_BOOT: gSettings.bootScreen ^= 1; break;
         case SET_TILT: gSettings.tiltOff ^= 1; break;
         case SET_HISTORY: histPage = 0; histReturn = S_MENU; go(S_HISTORY); return;
@@ -1023,6 +1034,18 @@ void drawStatus() {
       text(x, y + 54, "ENERGY", C_TEXT);
       for (int i = 0; i < P->energy && i < 8; i++) drawItem(T_ENERGY, x + 4 + i * 30, y + 70);
       if (!P->energy) text(x + 4, y + 76, "EMPTY", C_DIM);
+      if (stepsActive() && petStepCap(*P)) {
+        // Walking: points earned today of the day's allowance, and a bar toward the next one
+        // (only while one can still be earned: steps don't count with energy full).
+        int cap = petStepCap(*P), rx = W - 26;
+        snprintf(b, sizeof b, "WALK %d/%d", P->stepEnergy, cap);
+        text(rx - textWidth(b), y + 54, b, P->stepEnergy >= cap ? C_GOOD : C_DIM);
+        if (P->stepEnergy < cap && P->energy < petMaxEnergy(*P)) {
+          int bw = textWidth(b), bx = rx - bw, fill = bw * P->stepCount / STEPS_PER_ENERGY;
+          rectBlend(bx, y + 72, bw, 6, C_DIM, 70);
+          rect(bx, y + 72, fill, 6, C_ACC);
+        }
+      }
       break;
     case 3: {
       int pct = P->battles ? P->wins * 100 / P->battles : 0;
@@ -1054,8 +1077,8 @@ void drawStatus() {
       } else {
         text(x, y + 20, "FINAL FORM", C_GOLD);
       }
-      snprintf(b, sizeof b, "TREATS %d  PILLS %d", P->items[ITEM_TREAT], P->items[ITEM_PILL]);
-      text(x, y + 66, b, C_TEXT);
+      snprintf(b, sizeof b, "TREAT %d PILL %d ENERGY %d", P->items[ITEM_TREAT], P->items[ITEM_PILL], P->energyTreats);
+      text(x, y + 60, b, C_TEXT);
       break;
     }
   }
@@ -1661,6 +1684,7 @@ ActResult uiDo(UiAct a) {
       case UA_PROTEIN: r = petFeedProtein(*P); break;
       case UA_TREAT: r = petUseItem(*P, ITEM_TREAT); break;
       case UA_PILL: r = petUseItem(*P, ITEM_PILL); break;
+      case UA_ENERGY: r = petUseItem(*P, ITEM_ENERGY); break;
       case UA_CLEAN: r = petClean(*P); break;
       case UA_LIGHTS_ON: petSetLights(*P, true); break;
       case UA_LIGHTS_OFF: petSetLights(*P, false); break;
@@ -1673,8 +1697,8 @@ ActResult uiDo(UiAct a) {
 }
 
 const char* uiActName(UiAct a) {
-  static const char* N[] = {"meat", "protein", "treat", "pill", "clean", "lights_on", "lights_off", "medic"};
-  return N[a];
+  static const char* N[UA_COUNT] = {"meat", "protein", "treat", "pill", "clean", "lights_on", "lights_off", "medic", "energy"};
+  return a < UA_COUNT ? N[a] : "?";
 }
 
 void uiLinkChallenged(const LinkPeer& from) {
@@ -1698,13 +1722,15 @@ void uiLinkDeclined() {
 }
 
 void uiGiftReceived(const char* fromName, uint8_t item) {
-  if (item < ITEM_COUNT && P->items[item] < 99) P->items[item]++;
+  uint8_t* n = petItems(*P, item);
+  if (!n) return;   // a gift this version doesn't know
+  if (*n < 99) (*n)++;
   petLog(*P, EV_GIFT_IN, item);
   hostSave();
   char b[28];
   snprintf(b, sizeof b, "GIFT FROM %s", fromName);
   if (scr == S_HOME) startAnim(A_GIFT, 0, 2200, b);
-  else if (scr == S_LINK && !waiting) message(item == ITEM_PILL ? "A PILL FROM" : "A TREAT FROM", fromName, 1800, S_LINK);
+  else if (scr == S_LINK && !waiting) message(item == ITEM_PILL ? "A PILL FROM" : item == ITEM_ENERGY ? "ENERGY FROM" : "A TREAT FROM", fromName, 1800, S_LINK);
   else { strncpy(giftFrom, b, sizeof giftFrom - 1); giftFrom[sizeof giftFrom - 1] = 0; }   // shown back home
 }
 

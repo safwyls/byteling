@@ -160,6 +160,11 @@ a week is caught up when it wakes.
 - **Mess:** it poops. Eight piles make it sick. Shake the board or use clean.
 - **Sickness and injury:** medicine fixes both. Losing a battle can injure it.
 - **Sleep:** each species has a bedtime. Turn the lights off when it sleeps. Sleep restores energy.
+- **Walking:** on boards with an IMU (S3 and C6) and phones with a step counter, every 1000 steps
+  gives a point of energy, up to half its full energy a day (the allowance starts over when it wakes).
+  Steps don't bank: none count while energy is full. The board counts in sleep too, through the IMU's
+  own pedometer (about 0.13 mA more; the C6 only when put to sleep with the button, since motion wake
+  resets the IMU). *Settings > Steps* turns it off.
 - **Training:** CHARGE (stop the meter at the top; 2 of 3 hits) or SHAKE (12 shakes in 5 seconds).
   Trainings raise effort, which adds to battle power.
 - **Death:** only with *Mortal* on. Causes are 12 hours of total neglect, 24 hours sick or injured
@@ -227,7 +232,9 @@ evolution, a care mistake, sickness, battles, death. A Home Assistant webhook tr
 ### Link battles and gifts (ESP-NOW)
 Open **link** on two boards. They find each other within a second or two:
 - **Battle:** the other board gets a challenge prompt.
-- **Gift:** send a treat or a pill, one gift every 20 minutes.
+- **Gift:** send a treat, a pill or an energy treat, one gift every 20 minutes. An energy treat waits
+  in the feed menu and gives one point of energy when used (not while energy is full). Older firmware
+  ignores energy treats.
 
 Battles are deterministic from a shared seed, so both boards play out the same fight.
 

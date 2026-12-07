@@ -162,10 +162,12 @@ bool hostLinkGift(uint32_t uid, uint8_t item) {
   if (gLastGiftMs >= 0 && gLastMs - gLastGiftMs < 20 * 60000LL) return false;
   gLastGiftMs = gLastMs;
   const char* name = gSettings.nick[0] ? gSettings.nick : petSpecies(gPet).name;
-  gEvents.push_back("gift " + std::to_string(uid) + (item == ITEM_TREAT ? " treat " : " pill ") + name);
+  gEvents.push_back("gift " + std::to_string(uid) + " " + itemName(item) + " " + name);
   return true;
 }
 void hostSleepNow() {}
+static bool gStepSensor = false;   // the phone has a step counter and the app may read it
+bool hostCountsSteps() { return gStepSensor; }
 void hostNewEgg() {
   petNew(gPet, gWorld.now, gPet.generation + 1, (uint32_t)arc4random());
   gPetEvolvedFrom = -1;
@@ -255,6 +257,23 @@ JFN(jint, frame)(JNIEnv* env, jobject, jobject bitmap, jboolean press, jboolean 
   return (petCalling(gPet) && gPet.alive ? 1 : 0) | (uiBusy() ? 2 : 0) | (gPet.alive ? 4 : 0);
 }
 
+// The phone's step counter: whether there is one the app may read, and steps walked since the
+// last report. Walking tops energy up (pet.h); returns the energy points it gave.
+JFN(void, setStepsAvailable)(JNIEnv*, jobject, jboolean on) {
+  std::lock_guard<std::mutex> l(gLock);
+  gStepSensor = on;
+}
+
+JFN(jint, addSteps)(JNIEnv*, jobject, jlong steps, jlong now) {
+  std::lock_guard<std::mutex> l(gLock);
+  if (!gReady || steps <= 0 || !stepsActive()) return 0;
+  tick(now);   // up to date first: waking up starts a new day's allowance
+  uint16_t before = gPet.stepCount;
+  int got = petAddSteps(gPet, (uint32_t)(steps > 1000000 ? 1000000 : steps));
+  if (got || gPet.stepCount != before) hostSave();
+  return got;
+}
+
 JFN(void, save)(JNIEnv*, jobject) {
   std::lock_guard<std::mutex> l(gLock);
   if (gReady) saveNow();
@@ -328,6 +347,17 @@ JFN(void, linkChallenged)(JNIEnv* env, jobject, jlong uid, jint species, jint st
   p.stage = (uint8_t)stage;
   p.seenMs = (uint32_t)gLastMs;
   uiLinkChallenged(p);
+}
+
+// The phone's pet gives a gift outside the LINK screen (the Board tab): the same 20-minute
+// limit as LINK gifts. It goes out as a "gift" event. False while the limit is on.
+JFN(jboolean, giftOut)(JNIEnv*, jobject, jlong uid, jint item) {
+  std::lock_guard<std::mutex> l(gLock);
+  if (!gReady || item < 0 || item >= ITEM_COUNT || !gPet.alive) return false;
+  if (!hostLinkGift((uint32_t)uid, (uint8_t)item)) return false;
+  petLog(gPet, EV_GIFT_OUT, (uint8_t)item);
+  hostSave();
+  return true;
 }
 
 JFN(void, giftReceived)(JNIEnv* env, jobject, jstring from, jint item) {

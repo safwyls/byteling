@@ -3,6 +3,7 @@
 //       byteling/{pet,species,battle,gfx,sprites,scene,ui,settings,sprite_data}.cpp -o /tmp/sim
 //   /tmp/sim <outdir>
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -43,7 +44,8 @@ void hostWifiSync() {}
 void hostLinkScan(bool on) { scans += on; }
 void hostLinkChallenge(uint32_t) {}
 void hostLinkAnswer(bool) {}
-bool hostLinkGift(uint32_t, uint8_t) { return true; }
+static int giftsOut = 0, lastGiftItem = -1;
+bool hostLinkGift(uint32_t, uint8_t item) { giftsOut++; lastGiftItem = item; return true; }
 void hostSleepNow() { sleeps++; }
 void hostNewEgg() { petNew(pet, world.now, pet.generation + 1, 77); }
 Pet& hostPet() { return pet; }
@@ -115,6 +117,9 @@ int hostCardBackups(char labels[][24], int max) {
   return 2;
 }
 bool hostCardRestore(int i, const char** err) { simRestored = i; *err = nullptr; return true; }
+// Step counting: off unless a test turns it on (it adds a settings row the scripts would trip on).
+static bool simSteps = false;
+bool hostCountsSteps() { return simSteps; }
 
 static void tap0(int x, int y) { Input i = {}; i.tap = true; i.tx = (int16_t)x; i.ty = (int16_t)y; frame(i); }
 static void tiltL(int k = 1) { for (int j = 0; j < k; j++) { Input i = {}; i.tiltL = true; frame(i); } }
@@ -127,6 +132,7 @@ static void home() {
 static void slot(int n) { dbl(); run(2); press(); run(2); tiltR(n); run(2); }
 
 static const char* apiBufSettings() { static char b[1024]; apiSettings(b, sizeof b); return b; }
+static const char* apiBufState() { static char b[2048]; apiState(b, sizeof b); return b; }
 static void tickTo(uint32_t t) {
   Mods m;
   world.now = t;
@@ -183,6 +189,63 @@ int main(int argc, char** argv) {
   int before = s2.mistakes;
   petTick(s2, evening + 61 * 60, world.tz, m);
   CHECK(s2.mistakes == before + 1, "lights left on an hour = 1 mistake (%d -> %d)", before, s2.mistakes);
+  // walking: 1000 steps per point, at most half the full energy a day, reset when it wakes
+  {
+    Pet w = pet;
+    w.species = SP_NEBULISK;  // adult: 4 energy, walking gives up to 2 (sleeps 22:00 - 8:00)
+    w.energy = 1; w.stepEnergy = 0; w.stepCount = 0;
+    CHECK(petMaxEnergy(w) == 4 && petStepCap(w) == 2, "adult energy %d, walk cap %d", petMaxEnergy(w), petStepCap(w));
+    CHECK(petAddSteps(w, 999) == 0 && w.stepCount == 999 && w.energy == 1, "999 steps: nothing yet (%u)", w.stepCount);
+    CHECK(petAddSteps(w, 1) == 1 && w.energy == 2 && w.stepEnergy == 1 && w.stepCount == 0, "1000 steps: one point");
+    CHECK(petAddSteps(w, 5400) == 1 && w.energy == 3 && w.stepEnergy == 2, "the day's cap holds (energy %d)", w.energy);
+    CHECK(w.stepCount == 0 && petAddSteps(w, 3000) == 0 && w.stepCount == 0, "nothing banks past the cap");
+    Pet f = w;
+    f.energy = 4; f.stepEnergy = 0;
+    CHECK(petAddSteps(f, 3000) == 0 && f.stepCount == 0 && f.stepEnergy == 0, "nothing banks with energy full");
+    f.energy = 3;
+    CHECK(petAddSteps(f, 2500) == 1 && f.energy == 4 && f.stepCount == 0, "stops at full energy");
+    Pet c = w;
+    c.species = SP_PRISMITE;  // child: 3 energy, walking gives 1
+    c.energy = 0; c.stepEnergy = 0;
+    CHECK(petStepCap(c) == 1 && petAddSteps(c, 4000) == 1 && c.energy == 1, "child: one point a day");
+    Pet b = w;
+    b.species = SP_NEBBIT;
+    b.energy = 0; b.stepEnergy = 0;
+    CHECK(petStepCap(b) == 0 && petAddSteps(b, 4000) == 0, "babies have no energy to walk for");
+    Pet d = w;
+    d.alive = 0; d.energy = 0; d.stepEnergy = 0;
+    CHECK(petAddSteps(d, 4000) == 0, "the dead don't walk");
+    // waking up resets the day's allowance
+    Mods calm; calm.mortal = false;
+    w.asleep = 1; w.hunger = w.strength = 4; w.lightsOn = 0;
+    w.stepCount = 400;
+    w.lastTick = T0 + 3 * 3600 + 58 * 60;          // 07:58 local
+    petTick(w, w.lastTick + 4 * 60, world.tz, calm); // 08:02
+    CHECK(!w.asleep && w.stepEnergy == 0 && w.stepCount == 0, "woke with a fresh allowance (asleep %d, earned %d)",
+          w.asleep, w.stepEnergy);
+    Pet w2 = w;
+    w2.stepEnergy = 1;
+    petTick(w2, w2.lastTick + 3600, world.tz, calm);  // awake all the while: the allowance stays
+    CHECK(w2.stepEnergy == 1, "the allowance lasts the day");
+  }
+  // energy treats: a gift that gives one energy point when used
+  {
+    CHECK(offsetof(Pet, energyTreats) == 11 && sizeof(Pet) == 280, "energy treats sit in the old padding");
+    CHECK(itemFromName("energy") == ITEM_ENERGY && itemFromName("pill") == ITEM_PILL && itemFromName("cake") < 0, "item names");
+    Pet e = pet;
+    e.species = SP_NEBULISK; e.alive = 1; e.asleep = 0; e.sick = e.injured = 0;
+    e.energy = 2; e.energyTreats = 1;
+    CHECK(petUseItem(e, ITEM_ENERGY) == ACT_OK && e.energy == 3 && e.energyTreats == 0, "an energy treat: +1 energy");
+    CHECK(petUseItem(e, ITEM_ENERGY) == ACT_NOT_NEEDED && e.energy == 3, "none left");
+    e.energyTreats = 1; e.energy = 4;
+    CHECK(petUseItem(e, ITEM_ENERGY) == ACT_NOT_NEEDED && e.energyTreats == 1, "kept while energy is full");
+    e.energy = 0; e.asleep = 1;
+    CHECK(petUseItem(e, ITEM_ENERGY) == ACT_ASLEEP && e.energyTreats == 1 && e.energy == 0, "not while asleep");
+    Pet b = e;
+    b.species = SP_NEBBIT; b.asleep = 0;
+    CHECK(petUseItem(b, ITEM_ENERGY) == ACT_NOT_NEEDED && b.energyTreats == 1, "a baby has no energy to fill");
+    CHECK(petItems(e, 7) == nullptr && petItemCount(e, ITEM_ENERGY) == 1, "unknown items have no slot");
+  }
   // poop -> sickness -> medic
   Pet s3 = pet;
   s3.asleep = 0;
@@ -322,6 +385,24 @@ int main(int argc, char** argv) {
   slot(0); press(); run(2);
   for (int k = 0; k < 5; k++) { char tag[16]; snprintf(tag, sizeof tag, "status_%d", k + 1); save(tag); press(); run(2); }
   home();
+  {  // walking shown on the energy page, and offered when it's out of energy
+    simSteps = true;
+    uint8_t keepE = pet.energy;
+    pet.energy = 1; pet.stepEnergy = 0; pet.stepCount = 620;
+    slot(0); press(); run(2); press(); run(2); press(); run(2); save("status_walk"); home();
+    uiSetTouch(true); tap0(32, 12); run(2); tap0(160, 80); run(2); tap0(160, 80); run(2); save("status_walk_touch"); home(); uiSetTouch(false);
+    char sb[1600];
+    int sn = apiState(sb, sizeof sb);
+    CHECK(strstr(sb, "\"steps\":{\"on\":1,\"earned\":0,\"cap\":1,\"count\":620,\"per\":1000}") != nullptr, "state carries steps: %s", sb);
+    CHECK(sn < 1400, "state JSON still fits the webhook buffer (%d)", sn);
+    { bool wifi = false; CHECK(apiSet("steps", "off", wifi) && gSettings.stepsOff == 1, "set steps off"); }
+    CHECK(strstr(apiBufSettings(), "\"steps\":0,\"canSteps\":1") != nullptr, "settings json carries steps");
+    { bool wifi = false; CHECK(apiSet("steps", "on", wifi) && gSettings.stepsOff == 0, "set steps on"); }
+    pet.energy = 0;
+    slot(3); press(); run(2); press(); run(4); save("no_energy_walk"); home();
+    pet.energy = keepE; pet.stepCount = 0;
+    simSteps = false;
+  }
   // training: charge, pressing as the meter peaks
   slot(2); press(); run(2); save("train_menu"); press(); run(1);
   for (int k = 0; k < 3; k++) {
@@ -372,6 +453,9 @@ int main(int argc, char** argv) {
           "a 264-byte save loads, new fields default");
     CHECK(settingsFromBytes(got, &old, sizeof old) && got.bootScreen == 1, "a full save loads");
     CHECK(!settingsFromBytes(got, &old, 200), "a truncated save is refused");
+    old.stepsOff = 1;
+    CHECK(settingsFromBytes(got, &old, 268) && got.stepsOff == 0, "a 268-byte save loads with walking on");
+    CHECK(settingsFromBytes(got, &old, sizeof old) && got.stepsOff == 1, "stepsOff round-trips");
   }
   {  // charging worked out from the voltage
     BattGauge g;
@@ -530,6 +614,9 @@ int main(int argc, char** argv) {
   world.peers[1].uid = 8; world.peers[1].f = battleCpu(ST_CHILD, 3); world.peers[1].stage = ST_CHILD;
   slot(4); press(); run(10); save("link");
   press(); run(3); save("peer_menu");
+  tiltR(3); run(3); save("peer_menu_energy");
+  press(); run(3);
+  CHECK(giftsOut == 1 && lastGiftItem == ITEM_ENERGY, "GIFT ENERGY sends an energy treat (%d, item %d)", giftsOut, lastGiftItem);
   home();
   world.peerCount = 0; slot(4); press(); run(20); save("link_search"); home();
   LinkPeer lp = world.peers[0];
@@ -538,6 +625,18 @@ int main(int argc, char** argv) {
   uiLinkBattle(lp.f, 777, false); run(60); save("link_battle"); run(300); home();
   uiGiftReceived("NEBULISK", ITEM_TREAT); run(30); save("gift"); run(60);
   home();
+  {  // an energy treat arrives, shows in the feed menu, and gives a point of energy
+    uint8_t keep = pet.energy;
+    pet.energy = 1; pet.energyTreats = 0; pet.asleep = 0; pet.sick = pet.injured = 0;
+    uiGiftReceived("NEBULISK", ITEM_ENERGY); run(60); home();
+    uiGiftReceived("NEBULISK", 9); home();   // from a newer version: ignored
+    CHECK(pet.energyTreats == 1, "energy treat received (%d)", pet.energyTreats);
+    slot(1); press(); run(2); tiltR(3); run(2); save("feed_energy");
+    press(); run(20); save("energy_up");
+    CHECK(pet.energy == 2 && pet.energyTreats == 0, "energy treat used (energy %d, left %d)", pet.energy, pet.energyTreats);
+    home();
+    pet.energy = keep;
+  }
   // every creature on the ground, for a look
   for (int sp = 0; sp < SP_COUNT; sp++) {
     pet.species = sp; pet.sick = 0; pet.poop = 0; pet.asleep = 0;
@@ -768,6 +867,14 @@ int main(int argc, char** argv) {
     pet.energy = 0;
     apiCommand("duel 9 4 3 120 778 ZORP", buf, sizeof buf);
     CHECK(strstr(buf, "no_energy"), "duel refused without energy: %s", buf);
+    int et = pet.energyTreats;
+    apiCommand("gift energy ZORP", buf, sizeof buf);
+    CHECK(strstr(buf, "\"ok\":true") && pet.energyTreats == et + 1, "energy treat from the phone: %s", buf);
+    apiCommand("gift cake ZORP", buf, sizeof buf);
+    CHECK(strstr(buf, "bad gift"), "unknown gift refused: %s", buf);
+    CHECK(strstr(apiBufState(), "\"energyTreats\":") != nullptr, "state lists energy treats");
+    apiCommand("act energy", buf, sizeof buf);
+    CHECK(strstr(buf, "ok") || strstr(buf, "not_needed") || strstr(buf, "asleep"), "act energy: %s", buf);
     int treats = pet.items[ITEM_TREAT];
     apiCommand("gift treat ZORP", buf, sizeof buf);
     CHECK(pet.items[ITEM_TREAT] == treats + 1, "gift from the phone");

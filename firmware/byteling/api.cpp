@@ -143,7 +143,10 @@ int apiState(char* buf, size_t n) {
         petCalling(p) ? 1 : 0, p.mistakes, p.overfeed);
   o.add(",\"trainings\":%u,\"battles\":%u,\"wins\":%u,\"totalBattles\":%u,\"totalWins\":%u,\"power\":%d", p.trainings,
         p.battles, p.wins, p.totalBattles, p.totalWins, petPower(p));
-  o.add(",\"treats\":%u,\"pills\":%u", p.items[ITEM_TREAT], p.items[ITEM_PILL]);
+  o.add(",\"treats\":%u,\"pills\":%u,\"energyTreats\":%u", p.items[ITEM_TREAT], p.items[ITEM_PILL], p.energyTreats);
+  // Walking: whether it counts here, points earned today of the day's allowance, steps toward the next.
+  o.add(",\"steps\":{\"on\":%d,\"earned\":%u,\"cap\":%u,\"count\":%u,\"per\":%u}", stepsActive() ? 1 : 0,
+        p.stepEnergy, petStepCap(p), p.stepCount, STEPS_PER_ENERGY);
   long next = s.evolveMin ? (long)s.evolveMin - (long)p.stageMin : -1;
   o.add(",\"evolveInMin\":%ld", next < 0 && s.evolveMin ? 0L : next);
   o.add(",\"time\":%lu,\"tz\":%ld,\"timeOk\":%d,\"speed\":%u", (unsigned long)w.now, (long)w.tz, w.timeOk ? 1 : 0,
@@ -183,6 +186,7 @@ int apiSettings(char* buf, size_t n) {
   o.add(",\"lora\":%u,\"sound\":%u,\"tempf\":%u,\"difficulty\":\"%s\",\"battcal\":%.2f", s.loraBand, s.sound,
         s.tempF, difficultyName(s.difficulty), s.battCal / 100.f);
   o.add(",\"music\":%u,\"speaker\":%s", s.music, hostHasSpeaker() ? "true" : "false");
+  o.add(",\"steps\":%u,\"canSteps\":%d", s.stepsOff ? 0 : 1, hostCountsSteps() ? 1 : 0);
   o.add(",\"havePass\":%d,\"webhook\":", s.pass[0] ? 1 : 0);
   o.str(s.webhook);
   o.add("}");
@@ -248,6 +252,9 @@ bool apiSet(const char* k, const char* v, bool& wifi) {
   } else if (!strcmp(k, "tempf")) {
     if (!parseBool(v, b)) return false;
     s.tempF = b;
+  } else if (!strcmp(k, "steps")) {  // walking gives energy
+    if (!parseBool(v, b)) return false;
+    s.stepsOff = !b;
   } else if (!strcmp(k, "sound")) {   // 0 off, 1 on (speaker: quiet), 2 medium, 3 loud
     if (!parseInt(v, 0, 3, x)) {
       if (!parseBool(v, b)) return false;
@@ -295,6 +302,7 @@ __attribute__((weak)) bool hostHasLed() { return false; }
 __attribute__((weak)) void hostSound(uint8_t) {}
 __attribute__((weak)) void hostMusic(uint8_t) {}
 __attribute__((weak)) bool hostHasSpeaker() { return false; }
+__attribute__((weak)) bool hostCountsSteps() { return false; }
 
 int apiCommand(const char* line, char* buf, size_t n) {
   char cmd[16] = "", arg[240] = "";
@@ -330,7 +338,7 @@ int apiCommand(const char* line, char* buf, size_t n) {
   }
   if (!strcmp(cmd, "ping")) { o.add("{\"ok\":true,\"fw\":\"%s\"}", FW_VERSION); return (int)o.len; }
   if (!strcmp(cmd, "act")) {
-    for (int a = UA_MEAT; a <= UA_MEDIC; a++)
+    for (int a = UA_MEAT; a < UA_COUNT; a++)
       if (!strcmp(arg, uiActName((UiAct)a))) {
         ActResult r = uiDo((UiAct)a);
         if (r == ACT_OK || r == ACT_OVERFED) o.add("{\"ok\":true,\"result\":\"%s\"}", ACT_ERR[r]);
@@ -466,11 +474,12 @@ int apiCommand(const char* line, char* buf, size_t n) {
   }
   if (!strcmp(cmd, "gift")) {
     char what[8] = "", name[16] = "";
-    if (sscanf(arg, "%7s %15[^\n]", what, name) < 1 || (strcmp(what, "treat") && strcmp(what, "pill"))) {
+    int item = -1;
+    if (sscanf(arg, "%7s %15[^\n]", what, name) < 1 || (item = itemFromName(what)) < 0) {
       o.add("{\"ok\":false,\"err\":\"bad gift\"}");
       return (int)o.len;
     }
-    uiGiftReceived(name[0] ? name : "PHONE", strcmp(what, "treat") ? ITEM_PILL : ITEM_TREAT);
+    uiGiftReceived(name[0] ? name : "PHONE", (uint8_t)item);
     o.add("{\"ok\":true}");
     return (int)o.len;
   }

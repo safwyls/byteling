@@ -31,6 +31,7 @@ struct Settings {
   int16_t battCal;      // this board's battery reading correction, in 0.01% (the ADC and divider vary)
   // ---- 268 bytes up to here.
   uint8_t music;        // boards with a speaker: 0 off, 1 everywhere (home, games, battles), 2 battles only
+  uint8_t stepsOff;     // walking doesn't give energy (0 = it does; boards also stop counting steps in sleep)
 };
 inline float battCalGain(const Settings& s) { return 1.f + s.battCal / 10000.f; }
 
@@ -53,12 +54,16 @@ bool hostHasSpeaker();
 // default in api.cpp.
 bool hostLedFlash(int n);
 bool hostHasLed();
+// The host can count steps (an IMU's pedometer, the phone's step sensor). Hosts that can't get
+// the default in api.cpp, which says no; then walking gives no energy and the UI doesn't mention it.
+bool hostCountsSteps();
 constexpr uint32_t SETTINGS_MAGIC = 0xB715E701u;
 constexpr size_t SETTINGS_V1_SIZE = 264;   // a save from before bootScreen
 void settingsDefaults(Settings& s);
 // Settings from saved bytes: the current size, or an older, shorter save (the rest defaults).
 bool settingsFromBytes(Settings& out, const void* data, size_t n);
 extern Settings gSettings;
+inline bool stepsActive() { return hostCountsSteps() && !gSettings.stepsOff; }  // walking gives energy here
 
 enum NetState : uint8_t { NET_OFF, NET_CONNECTING, NET_ONLINE, NET_SETUP_AP, NET_FAILED };
 

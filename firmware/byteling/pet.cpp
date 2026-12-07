@@ -141,7 +141,8 @@ static void step(Pet& p, int localMin, const Mods& m) {
 
   bool night = inSleepWindow(s, localMin / 60);
   if (night && !p.asleep) { p.asleep = 1; p.lightsCall = 0; p.energyT = 0; }
-  if (!night && p.asleep) { p.asleep = 0; p.lightsOn = 1; p.lightsCall = 0; }
+  if (!night && p.asleep) { p.asleep = 0; p.lightsOn = 1; p.lightsCall = 0; p.stepEnergy = 0; p.stepCount = 0; }
+  if (s.bedHour == s.wakeHour && localMin == 0) { p.stepEnergy = 0; p.stepCount = 0; }  // never sleeps: new day at midnight
 
   const Rules& R = petRules(m.difficulty);
   if (p.asleep) {
@@ -258,6 +259,25 @@ ActResult petFeedProtein(Pet& p) {
   return ACT_OK;
 }
 
+uint8_t petMaxEnergy(const Pet& p) { return maxEnergy(petSpecies(p).stage); }
+uint8_t petStepCap(const Pet& p) { return petMaxEnergy(p) / 2; }
+
+int petAddSteps(Pet& p, uint32_t steps) {
+  if (!p.alive || !steps) return 0;
+  const uint8_t full = petMaxEnergy(p), cap = petStepCap(p);
+  int gained = 0;
+  uint32_t total = p.stepCount + steps;
+  while (total >= STEPS_PER_ENERGY && p.stepEnergy < cap && p.energy < full) {
+    total -= STEPS_PER_ENERGY;
+    p.energy++;
+    p.stepEnergy++;
+    gained++;
+  }
+  // Only carry steps toward a point that can still be earned today.
+  p.stepCount = (p.stepEnergy < cap && p.energy < full) ? (uint16_t)total : 0;
+  return gained;
+}
+
 ActResult petMedic(Pet& p) {
   if (!p.alive) return ACT_DEAD;
   if (!p.sick && !p.injured) return ACT_NOT_NEEDED;
@@ -267,11 +287,38 @@ ActResult petMedic(Pet& p) {
   return ACT_OK;
 }
 
+uint8_t* petItems(Pet& p, uint8_t it) {
+  if (it == ITEM_TREAT || it == ITEM_PILL) return &p.items[it];
+  if (it == ITEM_ENERGY) return &p.energyTreats;
+  return nullptr;
+}
+uint8_t petItemCount(const Pet& p, uint8_t it) {
+  const uint8_t* n = petItems(const_cast<Pet&>(p), it);
+  return n ? *n : 0;
+}
+
+const char* itemName(uint8_t it) {
+  static const char* N[ITEM_COUNT] = {"treat", "pill", "energy"};
+  return it < ITEM_COUNT ? N[it] : "?";
+}
+int itemFromName(const char* s) {
+  for (int i = 0; i < ITEM_COUNT; i++)
+    if (!strcmp(s, itemName(i))) return i;
+  return -1;
+}
+
 ActResult petUseItem(Pet& p, Item it) {
-  if (it >= ITEM_COUNT || p.items[it] == 0) return ACT_NOT_NEEDED;
+  uint8_t* have = petItems(p, it);
+  if (!have || *have == 0) return ACT_NOT_NEEDED;
   ActResult r;
   if (it == ITEM_PILL) {
     r = petMedic(p);
+  } else if (it == ITEM_ENERGY) {
+    r = careGate(p);
+    if (r == ACT_OK) {
+      if (p.energy >= petMaxEnergy(p)) r = ACT_NOT_NEEDED;   // full, or too young to have any
+      else p.energy++;
+    }
   } else {
     r = careGate(p);
     if (r == ACT_OK) {
@@ -281,7 +328,7 @@ ActResult petUseItem(Pet& p, Item it) {
       p.hungerCall = p.strengthCall = 0;
     }
   }
-  if (r == ACT_OK) p.items[it]--;
+  if (r == ACT_OK) (*have)--;
   return r;
 }
 

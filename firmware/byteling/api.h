@@ -5,8 +5,8 @@
 //   state                     -> state JSON
 //   log                       -> event log JSON (newest first)
 //   settings                  -> settings JSON (the WiFi password is never sent back)
-//   act <meat|protein|treat|pill|clean|lights_on|lights_off|medic>
-//   set <key> <value>         keys: nick speed sleep bright flip mortal weatherfx tz lat lon webhook ssid pass
+//   act <meat|protein|treat|pill|clean|lights_on|lights_off|medic|energy>
+//   set <key> <value>         keys: nick speed sleep bright flip mortal weatherfx steps tz lat lon webhook ssid pass
 //   sync                      re-sync clock and weather
 //   setup                     start the WiFi setup access point
 //   newegg yes                start over with a new egg
@@ -21,7 +21,7 @@
 //   duel <species> <strength> <effort> <power> <seed> <name>
 //                             battle the phone's pet; replies with this pet's fighter, then both
 //                             sides play the same fight (the phone is fighter A)
-//   gift <treat|pill> <name>  a gift from the phone's pet
+//   gift <treat|pill|energy> <name>  a gift from the phone's pet (energy: +1 energy when used)
 // Replies are JSON: {"ok":true,...} or {"ok":false,"err":"..."}.
 #pragma once
 #include <stddef.h>

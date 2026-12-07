@@ -52,6 +52,8 @@ class MainActivity : ComponentActivity() {
         afterPermission = null
     }
     private val notePerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+    private val steps by lazy { Steps(this) }
+    private val stepsPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { steps.start() }
 
     private fun withBle(then: () -> Unit) {
         val need = if (Build.VERSION.SDK_INT >= 31)
@@ -82,9 +84,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         })
+        // One permission prompt per launch: notifications first, then (next time, if need be) the
+        // step counter, since walking gives the pet energy (Android 10+ asks; we ask once).
         if (Build.VERSION.SDK_INT >= 33 && vm.notify.value &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) notePerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        ) {
+            notePerm.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else if (Build.VERSION.SDK_INT >= 29 && steps.shouldAsk()) {
+            steps.asked()
+            stepsPerm.launch(Manifest.permission.ACTIVITY_RECOGNITION)
+        }
 
         setContent {
             BytelingTheme {
@@ -135,6 +144,7 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         inForeground = true
         vm.nearby.setForeground(true)
+        steps.start()
         androidx.core.app.NotificationManagerCompat.from(this).cancel(PetWorker.NOTE_ID)
     }
 
@@ -142,6 +152,7 @@ class MainActivity : ComponentActivity() {
         super.onPause()
         inForeground = false
         vm.nearby.setForeground(false)
+        steps.stop()
         Core.save()
     }
 
