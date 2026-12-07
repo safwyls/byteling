@@ -1,3 +1,0 @@
-/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/x86_64/CMakeFiles/byteling.dir
-/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/x86_64/CMakeFiles/edit_cache.dir
-/home/claude/byteling/android/app/.cxx/RelWithDebInfo/2vv95y5y/x86_64/CMakeFiles/rebuild_cache.dir
