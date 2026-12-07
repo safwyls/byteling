@@ -70,7 +70,7 @@ public class T {
     int[] bi = Core.builtinInfo("bg_night");
     check(bi != null && bi[0] == 160 && bi[1] == 58 && bi[2] == 1, "scene sheet is 160x58, one frame");
     int[] info = Core.builtinInfo("items");
-    check(info != null && info[2] == 19, "items sheet has 19 frames");
+    check(info != null && info[2] == 22, "items sheet has 22 frames (with the energy jar)");
     check(Core.checkSprite("mote", new byte[]{1,2,3}).length() > 0, "garbage sprite rejected: " + Core.checkSprite("mote", new byte[]{1,2,3}));
     byte[] spr = Files.readAllBytes(Paths.get(a[2]));
     check(Core.checkSprite("mote", spr).isEmpty(), "a real .spr for mote accepted");

@@ -90,6 +90,7 @@ bool waiting = false;
 bool giftSending = false;   // a gift is on its way and the board will say whether it arrived
 uint8_t giftOutItem = 0;
 char giftFrom[24] = "";     // a gift that came in away from the home screen, shown back there
+uint8_t giftFromItem = 0;   // and the item frame it shows as
 
 // past pets
 int histPage = 0;
@@ -141,9 +142,15 @@ void drawIcon(int f, int cx, int y, SpriteMode m = SPR_NORMAL, int px = 24) {
   sprite(s, f, cx - s.w * k / 2, y, k, false, m);
 }
 
+// An item sheet uploaded before the energy treat's jar has 19 frames: the bolt stands in for it.
+int itemFrame(const Sheet& s, int f) { return f >= T_JAR && f >= s.n ? T_ENERGY : f; }
+
+// The item a gift shows as when it arrives.
+int giftFrame(uint8_t item) { return item == ITEM_PILL ? T_PILL : item == ITEM_ENERGY ? T_JAR : T_GIFT; }
+
 void drawItem(int f, int x, int y, bool flip = false, SpriteMode m = SPR_NORMAL, uint16_t tint = 0) {
   const Sheet& s = items();
-  sprite(s, f, x, y, sheetScale(s, 32), flip, m, tint);
+  sprite(s, itemFrame(s, f), x, y, sheetScale(s, 32), flip, m, tint);
 }
 
 // Where the pet's drawn pixels are on screen (idle frame, so it doesn't jitter between poses).
@@ -200,6 +207,7 @@ const char* petName() { return gSettings.nick[0] ? gSettings.nick : petSpecies(*
 // ---- icon tiles (the tall layout's short menus) -----------------------------------
 // FEED, TRAIN, BATTLE, a peer's menu and START OVER? show their choices side by side as big
 // icons with a label, instead of a list. Tilt (or a tap on touch boards) picks between them.
+UiAct feedActs[4];   // the feed menu's rows (treats and energy only show when it has some)
 enum TileSrc : uint8_t { TS_NONE, TS_ICON, TS_ITEM, TS_EGG };
 struct Tile { TileSrc src; uint8_t frame; };
 
@@ -209,10 +217,12 @@ bool menuTiles() {
 
 Tile tileFor(int i) {
   switch (menuId) {
-    case M_FEED: return i == 0 ? Tile{TS_ITEM, T_MEAT} : i == 1 ? Tile{TS_ITEM, T_PROTEIN} : Tile{TS_ITEM, T_GIFT};
+    case M_FEED: return i == 0 ? Tile{TS_ITEM, T_MEAT} : i == 1 ? Tile{TS_ITEM, T_PROTEIN}
+                      : Tile{TS_ITEM, (uint8_t)(i < 4 && feedActs[i] == UA_ENERGY ? T_JAR : T_GIFT)};
     case M_TRAIN: return i == 0 ? Tile{TS_ITEM, T_ENERGY} : Tile{TS_ICON, I_TRAIN};
     case M_BATTLE: return i == 0 ? Tile{TS_ICON, I_BATTLE} : Tile{TS_ICON, I_LINK};
-    case M_PEER: return i == 0 ? Tile{TS_ICON, I_BATTLE} : i == 1 ? Tile{TS_ITEM, T_GIFT} : Tile{TS_ITEM, T_PILL};
+    case M_PEER: return i == 0 ? Tile{TS_ICON, I_BATTLE} : i == 1 ? Tile{TS_ITEM, T_GIFT}
+                      : i == 2 ? Tile{TS_ITEM, T_PILL} : Tile{TS_ITEM, T_JAR};
     case M_NEWEGG: return i == 0 ? Tile{TS_ITEM, T_HEART} : Tile{TS_EGG, 0};
     default: return Tile{TS_NONE, 0};
   }
@@ -260,7 +270,7 @@ void drawTileArt(const Tile& t, int cx, int cy, SpriteMode m) {
   const Sheet* sh = nullptr;
   int f = t.frame;
   if (t.src == TS_ICON) sh = &sizedSheet(icons(), "icons48", TILE_ART);
-  else if (t.src == TS_ITEM) sh = &sizedSheet(items(), "items48", TILE_ART);
+  else if (t.src == TS_ITEM) { sh = &sizedSheet(items(), "items48", TILE_ART); f = itemFrame(*sh, f); }
   else if (t.src == TS_EGG) { sh = &sheetGet(SPECIES[SP_EGG].sheet); f = creatureFrame(*sh, F_IDLE_A); }
   if (!sh || !sh->px || !sh->w) return;
   int dh = TILE_ART * sh->h / sh->w;
@@ -565,7 +575,7 @@ ActResult doAct(UiAct a) {
       break;
     case UA_ENERGY:
       r = petUseItem(*P, ITEM_ENERGY);
-      if (r == ACT_OK) startAnim(A_EAT, T_ENERGY, 2400, "ENERGY UP!");
+      if (r == ACT_OK) startAnim(A_EAT, T_JAR, 2400, "ENERGY UP!");
       else if (r == ACT_NOT_NEEDED) message("ENERGY'S", "ALREADY FULL");
       else refusal(r);
       break;
@@ -606,7 +616,6 @@ enum SetId : uint8_t {
   SET_LEVEL, SET_MORTAL, SET_BOOT, SET_TILT, SET_NEWEGG, SET_HISTORY, SET_CARD, SET_ABOUT, SET_SOUND, SET_MUSIC, SET_TEST_LED, SET_STEPS
 };
 uint8_t setIds[MENU_MAX];
-UiAct feedActs[4];   // the feed menu's rows (treats and energy only show when it has some)
 void addSet(SetId id, const char* s) {
   if (menuCount < MENU_MAX) setIds[menuCount] = id;
   addItem(s);
@@ -1155,7 +1164,7 @@ void drawAnim() {
     }
     case A_GIFT: {
       drawCreature(P->species, cx, t > 0.5f ? F_HAPPY : F_IDLE_A, false);
-      drawItem(T_GIFT, petBox(cx).l - 34, GROUND_Y - 32 - (t > 0.5f ? (int)((t - 0.5f) * 60) : 0));
+      drawItem(animItem ? animItem : T_GIFT, petBox(cx).l - 34, GROUND_Y - 32 - (t > 0.5f ? (int)((t - 0.5f) * 60) : 0));
       break;
     }
   }
@@ -1729,9 +1738,13 @@ void uiGiftReceived(const char* fromName, uint8_t item) {
   hostSave();
   char b[28];
   snprintf(b, sizeof b, "GIFT FROM %s", fromName);
-  if (scr == S_HOME) startAnim(A_GIFT, 0, 2200, b);
+  if (scr == S_HOME) startAnim(A_GIFT, giftFrame(item), 2200, b);
   else if (scr == S_LINK && !waiting) message(item == ITEM_PILL ? "A PILL FROM" : item == ITEM_ENERGY ? "ENERGY FROM" : "A TREAT FROM", fromName, 1800, S_LINK);
-  else { strncpy(giftFrom, b, sizeof giftFrom - 1); giftFrom[sizeof giftFrom - 1] = 0; }   // shown back home
+  else {   // shown back home
+    strncpy(giftFrom, b, sizeof giftFrom - 1);
+    giftFrom[sizeof giftFrom - 1] = 0;
+    giftFromItem = giftFrame(item);
+  }
 }
 
 // The link's answer for a gift hostLinkGift took (boards whose hostGiftConfirms is true).
@@ -1902,7 +1915,7 @@ void uiFrame(const Input& inRaw, const World& w) {
     go(S_EVOLVE);
   }
   if (gPetDied) { gPetDied = false; go(S_DEATH); }
-  if (giftFrom[0] && scr == S_HOME) { startAnim(A_GIFT, 0, 2200, giftFrom); giftFrom[0] = 0; }
+  if (giftFrom[0] && scr == S_HOME) { startAnim(A_GIFT, giftFromItem, 2200, giftFrom); giftFrom[0] = 0; }
   if (!P->alive && scr != S_DEATH && scr != S_MENU && scr != S_INFO && scr != S_MSG && scr != S_HISTORY) go(S_DEATH);
 
   // input

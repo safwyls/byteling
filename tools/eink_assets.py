@@ -103,11 +103,11 @@ def sheet_frames(levels, mask, fw, n):
 
 # ---------------------------------------------------------------- icons and items
 def ui_sheets():
-    from import_ui import cells_from, render_cells
+    from import_ui import cells_from, render_cells, render_items
     grid = os.path.join(SRC, "ui_icons.png")
     cells = cells_from(grid)
     icons = render_cells(cells, list(range(17)), 16)
-    items = render_cells(cells, list(range(17, 36)), 24)
+    items = render_items(cells, 24)
     return icons, items
 
 
@@ -210,7 +210,7 @@ def main():
         previews.append((name, lv, m))
 
     icons, items = ui_sheets()
-    for nm, img, fw, n in (("icons", icons, 16, 17), ("items", items, 24, 19)):
+    for nm, img, fw, n in (("icons", icons, 16, 17), ("items", items, 24, items.width // 24)):
         # 16 px icons are too small for dither patterns to read: pure black and white
         lv, m = flat_levels(img, (150, 256, 256)) if nm == "icons" else flat_levels(img)
         if nm == "icons":

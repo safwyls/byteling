@@ -11,7 +11,7 @@ object EinkSprites {
 
     private fun shapeFor(name: String): Shape = when {
         name == "icons" -> Shape(16, 16, 17, false)
-        name == "items" -> Shape(24, 24, 19, false)
+        name == "items" -> Shape(24, 24, 22, false)
         name.startsWith("bg_") -> Shape(250, 90, 1, false)
         else -> Shape(64, 64, 8, true)
     }
@@ -42,11 +42,13 @@ object EinkSprites {
                 if (n !in 1..8) return null to "Creatures have 1-8 frames; this has $n"
                 if (fs > sh.w * 2 || (fs > sh.w && fs != sh.w * 2)) return null to "Creature frames are at most ${sh.w} px (or exactly ${sh.w * 2}, halved); these are $fs"
             } else {
-                if (n < sh.n) return null to "$name needs ${sh.n} frames; this has $n"
+                // item sheets from before the energy treat's jar (19 frames) are still fine
+                val need = if (name == "items") 19 else sh.n
+                if (n < need) return null to "$name needs $need frames; this has $n"
                 if (fs != sh.w && fs != sh.w * 2) return null to "$name frames are ${sh.w} (or ${sh.w * 2}) px; these are $fs"
             }
         }
-        val frames = if (sh.creature) n else sh.n
+        val frames = if (sh.creature) n else minOf(n, sh.n)
         val total = sh.w * sh.h * frames
         val lv = ByteArray(total)
         val mask = BooleanArray(total)

@@ -157,7 +157,11 @@ int creatureTop(int species, int pose) {
   return FEET_Y - s.h;
 }
 
-void drawItem(int f, int x, int y, bool flip = false, Mode m = M_HALO) { sprite(items(), f, x, y, flip, m); }
+// An item sheet uploaded before the energy treat's jar has 19 frames: the bolt stands in for it.
+void drawItem(int f, int x, int y, bool flip = false, Mode m = M_HALO) {
+  const GSheet& s = items();
+  sprite(s, f >= T_JAR && f >= s.n ? T_ENERGY : f, x, y, flip, m);
+}
 
 void hearts(int x, int y, int full, int max) {
   for (int i = 0; i < max; i++) drawItem(i < full ? T_HEART : T_HEART_EMPTY, x + i * 26, y, false, M_NORMAL);
@@ -335,7 +339,7 @@ ActResult doAct(UiAct a) {
       break;
     case UA_ENERGY:
       r = petUseItem(*P, ITEM_ENERGY);
-      if (r == ACT_OK) startAnim(A_EAT, T_ENERGY, 5, "ENERGY UP!");
+      if (r == ACT_OK) startAnim(A_EAT, T_JAR, 5, "ENERGY UP!");
       else if (r == ACT_NOT_NEEDED) message("ENERGY'S", "ALREADY FULL");
       else refusal(r);
       break;
@@ -716,7 +720,7 @@ void drawAnim() {
       break;
     case A_GIFT:
       drawCreature(P->species, cx, st >= 2 ? F_HAPPY : F_IDLE_A, false);
-      drawItem(T_GIFT, sideX, FEET_Y - 24 - (st >= 2 ? (st - 1) * 12 : 0));
+      drawItem(animItem ? animItem : T_GIFT, sideX, FEET_Y - 24 - (st >= 2 ? (st - 1) * 12 : 0));
       break;
   }
   if (animText[0]) label(EW / 2, SCENE_Y0 + 5, animText);
@@ -1084,7 +1088,7 @@ void uiGiftReceived(const char* fromName, uint8_t item) {
   if (scr == S_HOME) {
     char b[32];
     snprintf(b, sizeof b, "GIFT FROM %s", fromName);
-    startAnim(A_GIFT, 0, 4, b);
+    startAnim(A_GIFT, item == ITEM_PILL ? T_PILL : item == ITEM_ENERGY ? T_JAR : T_GIFT, 4, b);
   }
 }
 

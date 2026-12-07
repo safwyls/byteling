@@ -17,7 +17,9 @@ enum CreatureFrame { F_IDLE_A, F_IDLE_B, F_HAPPY, F_NO, F_EAT_A, F_EAT_B, F_SLEE
 enum IconFrame { I_STATUS, I_FEED, I_TRAIN, I_BATTLE, I_LINK, I_CLEAN, I_LIGHTS, I_MEDIC, I_SETTINGS, I_CALL,
                  I_SUN, I_MOON, I_CLOUD, I_RAIN, I_SNOW, I_STORM, I_FOG, I_COUNT };
 enum ItemFrame { T_MEAT, T_MEAT1, T_MEAT2, T_PROTEIN, T_PROTEIN1, T_PROTEIN2, T_POOP_A, T_POOP_B, T_PILL, T_HEART,
-                 T_HEART_EMPTY, T_SHOT_A, T_SHOT_B, T_ZZZ, T_SICK, T_BANDAGE, T_GRAVE, T_GIFT, T_ENERGY, T_COUNT };
+                 T_HEART_EMPTY, T_SHOT_A, T_SHOT_B, T_ZZZ, T_SICK, T_BANDAGE, T_GRAVE, T_GIFT, T_ENERGY,
+                 T_JAR, T_JAR1, T_JAR2,   // the energy treat: full, half, empty (sheets from before it have 19 frames)
+                 T_COUNT };
 
 extern const GSheet BUILTIN_GSHEETS[];
 extern const int BUILTIN_GSHEET_COUNT;

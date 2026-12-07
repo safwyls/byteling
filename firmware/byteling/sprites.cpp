@@ -70,6 +70,9 @@ bool sprParse(const uint8_t* d, size_t len, Sheet& out) {
   return true;
 }
 
+// Item sheets made before the energy treat's jar (19 frames) still load; the bolt stands in for it.
+static int minFrames(const char* name, const BuiltinSheet& b) { return strcmp(name, "items") ? b.n : T_JAR; }
+
 bool sprAcceptable(const char* name, const Sheet& s) {
   const BuiltinSheet* b = builtin(name);
   if (!b) return true;
@@ -77,7 +80,7 @@ bool sprAcceptable(const char* name, const Sheet& s) {
     return s.n == 1 && s.w == b->w && s.h == b->h;
   if (s.w != s.h) return false;
   if (b->n == 8) return s.n >= 1 && s.n <= 8 && (96 % s.w == 0 || s.w == b->w);  // creatures (or the build's own size)
-  return s.n >= b->n && (s.w == b->w || s.w * 2 == b->w);               // icons / items: 1x or half size
+  return s.n >= minFrames(name, *b) && (s.w == b->w || s.w * 2 == b->w);   // icons / items: 1x or half size
 }
 
 const char* sprWhyNot(const char* name, const Sheet& s) {
@@ -92,8 +95,8 @@ const char* sprWhyNot(const char* name, const Sheet& s) {
     snprintf(why, sizeof why, "creatures have 1-8 frames; this has %d", s.n);
   else if (b->n == 8)
     snprintf(why, sizeof why, "creature frames are 16, 24, 32, 48 or 96 px; these are %d px", s.w);
-  else if (s.n < b->n)
-    snprintf(why, sizeof why, "%s needs %d frames; this has %d", name, b->n, s.n);
+  else if (s.n < minFrames(name, *b))
+    snprintf(why, sizeof why, "%s needs %d frames; this has %d", name, minFrames(name, *b), s.n);
   else
     snprintf(why, sizeof why, "%s frames are %d or %d px; these are %d px", name, b->w, b->w / 2, s.w);
   return why;

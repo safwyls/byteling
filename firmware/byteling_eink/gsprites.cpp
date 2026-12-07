@@ -35,8 +35,10 @@ const char* gsprWhyNot(const char* name, const uint8_t* d, size_t len) {
     snprintf(why, sizeof why, "%s frames are %dx%d; this is %dx%d", name, b->w, b->h, w, h);
     return why;
   }
-  if (b->n == 8 ? (n < 1 || n > 8) : n < b->n) {
-    snprintf(why, sizeof why, "%s needs %d frames; this has %d", name, b->n, n);
+  // item sheets made before the energy treat's jar (19 frames) still load; the bolt stands in for it
+  int need = strcmp(name, "items") ? b->n : T_JAR;
+  if (b->n == 8 ? (n < 1 || n > 8) : n < need) {
+    snprintf(why, sizeof why, "%s needs %d frames; this has %d", name, need, n);
     return why;
   }
   return nullptr;

@@ -628,7 +628,7 @@ int main(int argc, char** argv) {
   {  // an energy treat arrives, shows in the feed menu, and gives a point of energy
     uint8_t keep = pet.energy;
     pet.energy = 1; pet.energyTreats = 0; pet.asleep = 0; pet.sick = pet.injured = 0;
-    uiGiftReceived("NEBULISK", ITEM_ENERGY); run(60); home();
+    uiGiftReceived("NEBULISK", ITEM_ENERGY); run(30); save("gift_energy"); run(30); home();
     uiGiftReceived("NEBULISK", 9); home();   // from a newer version: ignored
     CHECK(pet.energyTreats == 1, "energy treat received (%d)", pet.energyTreats);
     slot(1); press(); run(2); tiltR(3); run(2); save("feed_energy");

@@ -304,7 +304,7 @@ the items and the four scenes.
 |---|---|---|
 | Creatures | up to 8, in this order: idle A, idle B, happy, refuse, eat A, eat B, sleep, attack. Missing frames fall back to the nearest one | 16, 24, 32, 48 or 96 px (scaled to 96 on screen) |
 | `icons` | 17: status, feed, train, battle, link, clean, lights, medic, settings, call, sun, moon, cloud, rain, snow, storm, fog | 12 or 24 px |
-| `items` | 19: meat ×3 bites, protein ×3 bites, poop ×2, pill, heart, empty heart, shot ×2, zzz, sick, bandage, grave, gift, energy | 16 or 32 px |
+| `items` | 22: meat ×3 bites, protein ×3 bites, poop ×2, pill, heart, empty heart, shot ×2, zzz, sick, bandage, grave, gift, energy, energy jar ×3 (full, half, empty). Sheets with the first 19 still load; the bolt stands in for the jar | 16 or 32 px |
 | `bg_dawn`, `bg_day`, `bg_dusk`, `bg_night` | 1 picture, no transparency. The horizon is row 42 and feet land on row 55; keep the middle third plain so the pet reads. Weather, the sun, moons and twinkling stars are drawn on top | 160 x 58 (or 320 x 116, halved) |
 
 Creatures face **left**; the game mirrors them when they walk right. Files the board can't use are
