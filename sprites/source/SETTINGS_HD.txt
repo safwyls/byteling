@@ -35,3 +35,4 @@ binaryx    --fill 0.92
 wickit     --fill 0.55
 spinnet    --fill 0.62
 chrysalix  --fill 0.72
+bitrot     --fill 0.84
