@@ -10,3 +10,4 @@ cindle     --fill 0.62   (the flame adds height; 0.62 matches Glint's body)
 hush       --fill 0.55   (src recoloured to slate indigo)
 lumiveil   --fill 0.62
 kindlet    --fill 0.68   (0.62 would be no bigger than Cindle)
+gravlet    --fill 0.62
