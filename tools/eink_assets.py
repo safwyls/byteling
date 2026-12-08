@@ -32,13 +32,32 @@ CREATURES = [
     ("nebulisk", 0.84, "", "", 0, None),
     ("hexmoth", 0.84, "", "", 0, "de6ca9"),
     ("oculord", 0.84, "", "", 0, None),
-    ("mirebloat", 0.84, "", "", 0, None),
+    ("bitrot", 0.84, "", "", 0, None),
     ("seraphex", 0.92, "", "0,1,2,3,4,5,6", 0, None),
     ("voidmantis", 0.92, "", "0,1,3,4,5,6", 0, None),
     ("abyssmaw", 0.92, "", "", 0, None),
     ("empyrean", 0.98, "", "", 0, None),
     ("eclipsar", 0.98, "all", "", 0, None),
+    ("grit", 0.55, "", "", 0, None),
+    ("wickit", 0.55, "", "", 0, None),
+    ("lumiveil", 0.62, "", "", 0, None),
+    ("spinnet", 0.62, "", "", 0, None),
+    ("smoglet", 0.62, "", "", 0, None),
+    ("kindlet", 0.68, "", "", 0, None),
+    ("gravlet", 0.62, "", "", 0, None),
+    ("halomir", 0.72, "", "", 0, "dbf78b"),
+    ("chrysalix", 0.72, "", "", 0, None),
+    ("comette", 0.72, "", "0,1,3,4,5,6", 0, None),
+    ("ringlet", 0.72, "", "", 0, None),
+    ("borealyx", 0.84, "", "", 0, None),
+    ("bolidax", 0.84, "", "", 0, None),
+    ("pulsyx", 0.92, "", "0,1,3,4,5,6,7", 0, None),
+    ("novarex", 0.92, "", "", 0, None),
+    ("binaryx", 0.92, "", "", 0, None),
+    ("singulon", 0.97, "", "", 0, None),
+    ("noctarch", 0.97, "", "", 0, None),
 ]
+# The tinted Glytch and Bitrot (species.cpp) draw as plain Glytch and Bitrot here: 4 greys have no hue.
 
 # 4x4 Bayer: a grey level is drawn as this fraction of white dots (out of 16)
 WHITE16 = [0, 5, 11, 16]

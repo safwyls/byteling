@@ -102,8 +102,8 @@ int main(int argc, char** argv) {
     const GSheet* s = gsheetBuiltin(n);
     CHECK(s && s->g, "built-in %s present", n);
   }
-  for (int sp = 0; sp < SP_COUNT; sp++) {
-    const GSheet& s = gsheet(SPECIES[sp].sheet);
+  for (int sp = 0; sp < SP_COUNT; sp++) {   // tinted Glytch and Bitrot use the plain art here
+    const GSheet& s = gsheet(SPECIES[speciesBase(sp)].sheet);
     CHECK(s.w == 64 && s.h == 64 && s.n == 8, "%s is 64px x8", SPECIES[sp].sheet);
   }
   // upload checks
@@ -208,6 +208,7 @@ int main(int argc, char** argv) {
   // every creature on the day scene
   world.now = T0 + 20 * 3600; world.weatherCode = 2;
   for (int sp = 1; sp < SP_COUNT; sp++) {
+    if (speciesBase(sp) != sp) continue;   // a tint: the same picture as its base here
     pet.species = sp;
     run(1);
     char tag[32];

@@ -35,8 +35,16 @@ ROOT = os.path.dirname(HERE)
 KEY = 0xF81F
 
 # Order matters: it's the firmware's built-in table order.
-CREATURES = ["egg", "mote", "nebbit", "prismite", "glytch", "nebulisk", "hexmoth", "oculord", "mirebloat",
-             "seraphex", "voidmantis", "abyssmaw", "empyrean", "eclipsar"]
+CREATURES = ["egg", "mote", "nebbit", "prismite", "glytch", "nebulisk", "hexmoth", "oculord", "bitrot",
+             "seraphex", "voidmantis", "abyssmaw", "empyrean", "eclipsar",
+             "grit", "wickit", "lumiveil", "spinnet", "smoglet", "kindlet", "gravlet", "halomir", "chrysalix",
+             "comette", "ringlet", "borealyx", "bolidax", "pulsyx", "novarex", "binaryx", "singulon", "noctarch"]
+# Glytch and Bitrot again in each line's colours: the same pixels with another palette
+# (built-in only; species.cpp names them <sheet>_<line>). (hue, saturation scale) per line; the moth
+# line's brightest colours turn lamplight gold instead.
+TINTED = ["glytch", "bitrot"]
+TINTS = [("aurora", 0.47, 1.0), ("stardust", 0.58, 1.05), ("moth", 0.90, 0.9), ("meteor", 0.07, 1.05),
+         ("gravity", 0.66, 0.55)]
 UI = ["icons", "items"]
 BACKGROUNDS = ["bg_dawn", "bg_day", "bg_dusk", "bg_night"]
 
@@ -139,6 +147,38 @@ def pack_sheet(w, h, n, px):
     return pal, idx, frames
 
 
+def tint_palette(pal, idx, hue, sat, gold_highlights):
+    """A line's colours for a Glytch or Bitrot: every coloured entry is turned to `hue`, keeping its
+    brightness and the sheet's spread of hues (halved); greys stay grey."""
+    import colorsys
+
+    def rgb(c):
+        return ((c >> 11) * 255 // 31, ((c >> 5) & 63) * 255 // 63, (c & 31) * 255 // 31)
+
+    hues = []
+    for i in idx:                       # the sheet's main hue: the median of its coloured pixels
+        if i:
+            h, s_, v = colorsys.rgb_to_hsv(*(x / 255 for x in rgb(pal[i])))
+            if s_ > 0.3 and v > 0.25:
+                hues.append(h)
+    hues.sort()
+    base = hues[len(hues) // 2] if hues else 0.0
+    out = [pal[0]]
+    for c in pal[1:]:
+        h, s_, v = colorsys.rgb_to_hsv(*(x / 255 for x in rgb(c)))
+        if s_ >= 0.15:
+            d = ((h - base + 0.5) % 1) - 0.5
+            h2, s2 = (hue + d * 0.5) % 1, min(1.0, s_ * sat)
+            if gold_highlights and v > 0.62:
+                h2, s2 = 0.12, min(1.0, s_ * 1.1)
+            r, g, b = (int(round(x * 255)) for x in colorsys.hsv_to_rgb(h2, s2, v))
+            c = rgb565(r, g, b)
+            if c == KEY:
+                c = 0xF81E
+        out.append(c)
+    return out
+
+
 def c_array(ctype, name, values, per_line, fmt):
     out = [f"static const {ctype} {name}[{len(values)}] = {{"]
     for i in range(0, len(values), per_line):
@@ -155,6 +195,7 @@ def write_table(fname, rows, cond, sprdir, title):
              f"#if {cond}",
              '#include "sprites.h"', ""]
     table = []
+    tints = []
     plain = packed = 0
     for name, path in rows:
         w, h, n, px = load_sheet(path, name in BACKGROUNDS)
@@ -172,14 +213,23 @@ def write_table(fname, rows, cond, sprdir, title):
         table.append(f'  {{"{name}", {w}, {h}, {n}, &PK_{name}}},')
         plain += len(px) * 2
         packed += len(pal) * 2 + len(idx) + n * 8
+        if name in TINTED:
+            for line, hue, sat in TINTS:
+                t = f"{name}_{line}"
+                lines += c_array("uint16_t", f"PAL_{t}", tint_palette(pal, idx, hue, sat, line == "moth"), 16,
+                                 lambda v: f"0x{v:04X}")
+                lines.append(f"static const PackedSheet PK_{t} = {{PAL_{t}, IX_{name}, FR_{name}}};")
+                lines.append("")
+                tints.append(f'  {{"{t}", {w}, {h}, {n}, &PK_{t}}},')
+                packed += len(pal) * 2
     lines.append("const BuiltinSheet BUILTIN_SHEETS[] = {")
-    lines += table
+    lines += table + tints
     lines.append("};")
-    lines.append(f"const int BUILTIN_SHEET_COUNT = {len(table)};")
+    lines.append(f"const int BUILTIN_SHEET_COUNT = {len(table) + len(tints)};")
     lines.append(f"#endif  // {cond}")
     with open(os.path.join(ROOT, "firmware", "byteling", fname), "w") as f:
         f.write("\n".join(lines) + "\n")
-    print(f"{fname}: {len(table)} sheets, {packed // 1024} KB packed ({plain // 1024} KB as RGB565)")
+    print(f"{fname}: {len(table) + len(tints)} sheets, {packed // 1024} KB packed ({plain // 1024} KB as RGB565)")
 
 
 if __name__ == "__main__":

@@ -135,7 +135,7 @@ static void step(Pet& p, int localMin, const Mods& m) {
   p.ageMin++;
   p.stageMin++;
   if (p.species == SP_EGG) {
-    if (p.stageMin >= s.evolveMin) evolve(p, evolveTarget(p));
+    if (p.stageMin >= s.evolveMin) evolve(p, evolveTarget(p, localMin / 60));
     return;
   }
 

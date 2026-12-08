@@ -191,16 +191,23 @@ Old age is the same on every level. Changing the level applies from that moment 
 
 ### Evolution
 
+The egg hatches into one of three babies, and from there the lines fork and cross: no pet's
+ending is fixed when it hatches. Weight (shown on the status screen) steers several forks; a baby
+can only eat, so its weight is how generously it was fed, and later training (-2 g) and battles
+(-4 g) bring it down again.
+
 | Stage | Forms |
 |---|---|
-| Egg → Baby I → Baby II | Egg → **Mote** → **Nebbit** |
-| Child | **Prismite** (3 or fewer care mistakes) or **Glytch** |
-| Adult | **Nebulisk**, **Hexmoth**, **Oculord** or **Mirebloat**, by mistakes, training and overfeeding |
-| Perfect | **Seraphex**, **Voidmantis** or **Abyssmaw**, by battle record (15+ battles and a high enough win rate) |
-| Ultimate | **Empyrean** or **Eclipsar** (20+ battles, 60-70% wins) |
+| Egg → Baby I | By day (05:00-20:00) **Grit**; at night **Wickit** with the lights on, **Mote** with them off |
+| Baby II (1 h) | Mote → **Nebbit** (50 g or more) or **Lumiveil**; Grit → **Gravlet** (50 g or more) or **Kindlet**; Wickit → **Spinnet**. 2+ care mistakes: **Smoglet** |
+| Child (1 day) | Each line's own: **Halomir**, **Prismite**, **Chrysalix**, **Comette**, **Ringlet**. 4+ mistakes (or Smoglet): **Glytch** |
+| Adult (1.5 days) | Well raised (12+ trainings, 3 or fewer mistakes, overfed under 8 times): **Borealyx**, **Nebulisk**, **Hexmoth**, **Bolidax** or **Pulsyx**, by line, weight or battles fought as a Child; Glytch → **Oculord**. Otherwise **Bitrot** |
+| Perfect (2 days, 15+ battles) | **Seraphex**, **Voidmantis**, **Novarex**, **Binaryx** or **Abyssmaw**, by line, win rate and (Bolidax) weight. Oculord with 70%+ won turns back to Voidmantis |
+| Ultimate (3 days, 20+ battles) | **Empyrean**, **Singulon**, **Noctarch**, or **Eclipsar** for a weaker record |
 
-The exact rules are in `firmware/byteling/species.cpp` (`evolveTarget`), along with each form's
-timings.
+Glytch and Bitrot take the colours of the line they fell from (same art, another palette). The exact
+rules are in `firmware/byteling/species.cpp` (`evolveTarget`, with the weights in `species.h`), along
+with each form's timings; the app and the web page show them per form under "how to evolve".
 
 ## Wireless
 

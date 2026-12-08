@@ -92,7 +92,8 @@ const char* const ICON_TITLES[SLOTS] = {"STATUS", "FEED", "TRAIN", "BATTLE", "LI
 // ---- helpers ---------------------------------------------------------------------
 const GSheet& icons() { return gsheet("icons"); }
 const GSheet& items() { return gsheet("items"); }
-const GSheet& creature(int species) { return gsheet(SPECIES[species].sheet); }
+// Tinted Glytch and Bitrot draw as the plain ones: four greys have no hue to change.
+const GSheet& creature(int species) { return gsheet(SPECIES[speciesBase(species)].sheet); }
 
 const char* petName() { return gSettings.nick[0] ? gSettings.nick : petSpecies(*P).name; }
 

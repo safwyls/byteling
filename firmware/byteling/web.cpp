@@ -65,15 +65,27 @@ const char* checkSheet(const char* name, const uint8_t* data, size_t len) {
   return sprWhyNot(name, s);
 }
 
+// The sheet list is longer than gBuf (41 sheets on the AMOLED-1.8), so it goes out a sheet at a time.
 void handleSprites() {
   touch();
-  size_t len = 0;
-  len += snprintf(gBuf + len, BUF - len, "{\"sheets\":[");
-  for (int i = 0; i < BUILTIN_SHEET_COUNT && len < BUF - 160; i++) {
+  gServer.sendHeader("Cache-Control", "no-store");
+  gServer.setContentLength(CONTENT_LENGTH_UNKNOWN);
+  gServer.send(200, "application/json", "");
+  char e[256];
+  gServer.sendContent("{\"sheets\":[");
+  for (int i = 0; i < BUILTIN_SHEET_COUNT; i++) {
     const BuiltinSheet& b = BUILTIN_SHEETS[i];
     const char* label = b.name;
+    char tinted[32];
     for (int s = 0; s < SP_COUNT; s++)
-      if (!strcmp(SPECIES[s].sheet, b.name)) label = SPECIES[s].name;
+      if (!strcmp(SPECIES[s].sheet, b.name)) {
+        label = SPECIES[s].name;
+        if (const char* t = speciesTintName(s)) {   // "GLYTCH (AURORA)"
+          snprintf(tinted, sizeof tinted, "%s (%s)", SPECIES[s].name, t);
+          for (char* c = tinted; *c; c++) if (*c >= 'a' && *c <= 'z') *c -= 32;
+          label = tinted;
+        }
+      }
     if (!strcmp(b.name, "bg_dawn")) label = "SCENE: DAWN";
     if (!strcmp(b.name, "bg_day")) label = "SCENE: DAY";
     if (!strcmp(b.name, "bg_dusk")) label = "SCENE: DUSK";
@@ -81,14 +93,20 @@ void handleSprites() {
     if (!strcmp(b.name, "icons36")) label = "ICONS: BARS (36 PX)";     // the AMOLED-1.8 build's extra sizes
     if (!strcmp(b.name, "icons48")) label = "ICONS: MENU TILES (48 PX)";
     if (!strcmp(b.name, "items48")) label = "ITEMS: MENU TILES (48 PX)";
-    const Sheet& cur = sheetGet(b.name);
-    len += snprintf(gBuf + len, BUF - len,
-                    "%s{\"name\":\"%s\",\"label\":\"%s\",\"w\":%u,\"h\":%u,\"n\":%u,\"custom\":%d,\"inUse\":%d,\"curW\":%u,\"curN\":%u}",
-                    i ? "," : "", b.name, label, b.w, b.h, b.n, customExists(b.name) ? 1 : 0, cur.custom ? 1 : 0, cur.w,
-                    cur.n);
+    // Only an uploaded sheet needs loading to see whether it's in use; the rest are built in.
+    // (Looking up every sheet would churn the sprite cache, which holds 24.)
+    bool custom = customExists(b.name);
+    Sheet cur;
+    if (custom) cur = sheetGet(b.name);
+    else { cur.w = b.w; cur.n = b.n; }
+    snprintf(e, sizeof e,
+             "%s{\"name\":\"%s\",\"label\":\"%s\",\"w\":%u,\"h\":%u,\"n\":%u,\"custom\":%d,\"inUse\":%d,\"curW\":%u,\"curN\":%u}",
+             i ? "," : "", b.name, label, b.w, b.h, b.n, custom ? 1 : 0, cur.custom ? 1 : 0, cur.w, cur.n);
+    gServer.sendContent(e);
   }
-  len += snprintf(gBuf + len, BUF - len, "],\"fsFree\":%u}", (unsigned)storeFree());
-  json(200, gBuf);
+  snprintf(e, sizeof e, "],\"fsFree\":%u}", (unsigned)storeFree());
+  gServer.sendContent(e);
+  gServer.sendContent("");   // end of the chunked reply
 }
 
 void handleSheet() {

@@ -35,8 +35,8 @@ Fighter battleCpu(uint8_t stage, uint32_t seed) {
   uint32_t x = seed | 1;
   uint8_t pool[SP_COUNT];
   int n = 0;
-  for (int i = 0; i < SP_COUNT; i++)
-    if (SPECIES[i].stage == stage) pool[n++] = (uint8_t)i;
+  for (int i = 0; i < SP_COUNT; i++)   // tinted Glytch and Bitrot are colours, not more opponents
+    if (SPECIES[i].stage == stage && speciesBase(i) == i) pool[n++] = (uint8_t)i;
   Fighter f;
   memset(&f, 0, sizeof f);
   f.species = n ? pool[next(x) % n] : (uint8_t)SP_PRISMITE;

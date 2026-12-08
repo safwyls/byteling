@@ -318,15 +318,25 @@ int apiCommand(const char* line, char* buf, size_t n) {
   if (!strcmp(cmd, "state")) return apiState(buf, n);
   if (!strcmp(cmd, "log")) return apiLog(buf, n);
   if (!strcmp(cmd, "settings")) return apiSettings(buf, n);
-  if (!strcmp(cmd, "species")) {  // the roster: sheet, name, stage and how each form is reached
+  if (!strcmp(cmd, "species")) {
+    // The roster: sheet, name, stage and how each form is reached. It's longer than a reply can
+    // hold, so it comes a page at a time: "species [from]", with "next" while there's more.
+    long from = 0;
+    if (*arg && !parseInt(arg, 0, SP_COUNT, from)) { o.add("{\"ok\":false,\"err\":\"from is 0-%d\"}", SP_COUNT); return (int)o.len; }
     o.add("{\"species\":[");
-    for (int i = 0; i < SP_COUNT; i++) {
-      o.add("%s{\"sheet\":\"%s\",\"name\":\"%s\",\"stage\":\"%s\",\"how\":", i ? "," : "", SPECIES[i].sheet,
+    int i = (int)from;
+    for (; i < SP_COUNT; i++) {
+      const char* how = evolveHow(i);
+      size_t need = strlen(SPECIES[i].sheet) + strlen(SPECIES[i].name) + strlen(how) + 72;
+      if (i > from && o.len + need + 16 >= n) break;   // keep room for "],"next":NN}"
+      o.add("%s{\"sheet\":\"%s\",\"name\":\"%s\",\"stage\":\"%s\",\"how\":", i > from ? "," : "", SPECIES[i].sheet,
             SPECIES[i].name, stageName(SPECIES[i].stage));
-      o.str(evolveHow(i));
+      o.str(how);
       o.add("}");
     }
-    o.add("]}");
+    o.add("]");
+    if (i < SP_COUNT) o.add(",\"next\":%d", i);
+    o.add("}");
     return (int)o.len;
   }
   if (!strcmp(cmd, "led")) {  // led [n]: flash the status LED n times (1-20, default 3)

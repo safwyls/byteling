@@ -16,12 +16,28 @@ import java.nio.ByteOrder
 object Sprites {
     data class SheetInfo(val name: String, val label: String)
 
+    // Creatures by stage, each line in the same order (aurora, stardust, moth, meteor, gravity),
+    // then the shared forms; Glytch and Bitrot also come in each line's colours.
     val SHEETS = listOf(
-        SheetInfo("egg", "Egg"), SheetInfo("mote", "Mote"), SheetInfo("nebbit", "Nebbit"),
-        SheetInfo("prismite", "Prismite"), SheetInfo("glytch", "Glytch"), SheetInfo("nebulisk", "Nebulisk"),
-        SheetInfo("hexmoth", "Hexmoth"), SheetInfo("oculord", "Oculord"), SheetInfo("mirebloat", "Mirebloat"),
-        SheetInfo("seraphex", "Seraphex"), SheetInfo("voidmantis", "Voidmantis"), SheetInfo("abyssmaw", "Abyssmaw"),
-        SheetInfo("empyrean", "Empyrean"), SheetInfo("eclipsar", "Eclipsar"),
+        SheetInfo("egg", "Egg"),
+        SheetInfo("mote", "Mote"), SheetInfo("wickit", "Wickit"), SheetInfo("grit", "Grit"),
+        SheetInfo("lumiveil", "Lumiveil"), SheetInfo("nebbit", "Nebbit"), SheetInfo("spinnet", "Spinnet"),
+        SheetInfo("kindlet", "Kindlet"), SheetInfo("gravlet", "Gravlet"), SheetInfo("smoglet", "Smoglet"),
+        SheetInfo("halomir", "Halomir"), SheetInfo("prismite", "Prismite"), SheetInfo("chrysalix", "Chrysalix"),
+        SheetInfo("comette", "Comette"), SheetInfo("ringlet", "Ringlet"), SheetInfo("glytch", "Glytch"),
+        SheetInfo("glytch_aurora", "Glytch (aurora)"), SheetInfo("glytch_stardust", "Glytch (stardust)"),
+        SheetInfo("glytch_moth", "Glytch (moth)"), SheetInfo("glytch_meteor", "Glytch (meteor)"),
+        SheetInfo("glytch_gravity", "Glytch (gravity)"),
+        SheetInfo("borealyx", "Borealyx"), SheetInfo("nebulisk", "Nebulisk"), SheetInfo("hexmoth", "Hexmoth"),
+        SheetInfo("bolidax", "Bolidax"), SheetInfo("pulsyx", "Pulsyx"), SheetInfo("oculord", "Oculord"),
+        SheetInfo("bitrot", "Bitrot"),
+        SheetInfo("bitrot_aurora", "Bitrot (aurora)"), SheetInfo("bitrot_stardust", "Bitrot (stardust)"),
+        SheetInfo("bitrot_moth", "Bitrot (moth)"), SheetInfo("bitrot_meteor", "Bitrot (meteor)"),
+        SheetInfo("bitrot_gravity", "Bitrot (gravity)"),
+        SheetInfo("seraphex", "Seraphex"), SheetInfo("voidmantis", "Voidmantis"), SheetInfo("novarex", "Novarex"),
+        SheetInfo("binaryx", "Binaryx"), SheetInfo("abyssmaw", "Abyssmaw"),
+        SheetInfo("empyrean", "Empyrean"), SheetInfo("noctarch", "Noctarch"), SheetInfo("singulon", "Singulon"),
+        SheetInfo("eclipsar", "Eclipsar"),
         SheetInfo("icons", "Icons"), SheetInfo("items", "Items"),
         SheetInfo("bg_dawn", "Scene: dawn"), SheetInfo("bg_day", "Scene: day"),
         SheetInfo("bg_dusk", "Scene: dusk"), SheetInfo("bg_night", "Scene: night"),
@@ -33,11 +49,20 @@ object Sprites {
     /** Sheet name -> form, for the creature sheets only. */
     val FORMS: Map<String, Form> by lazy {
         runCatching {
-            val a = org.json.JSONObject(Core.command("species")).getJSONArray("species")
-            (0 until a.length()).associate { i ->
-                val o = a.getJSONObject(i)
-                o.getString("sheet") to Form(stageLabel(o.getString("stage")), o.getString("how"))
+            // the roster comes a page at a time ("next" while there's more)
+            val forms = mutableMapOf<String, Form>()
+            var from = 0
+            while (true) {
+                val page = org.json.JSONObject(Core.command("species $from"))
+                val a = page.getJSONArray("species")
+                for (i in 0 until a.length()) {
+                    val o = a.getJSONObject(i)
+                    forms[o.getString("sheet")] = Form(stageLabel(o.getString("stage")), o.getString("how"))
+                }
+                if (!page.has("next")) break
+                from = page.getInt("next")
             }
+            forms.toMap()
         }.getOrDefault(emptyMap())
     }
 
