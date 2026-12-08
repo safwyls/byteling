@@ -29,10 +29,11 @@ jobs:
           distribution: temurin
           java-version: "21"
 
+      # v3 still asks for the retired "tools" package unless told what to install, and fails on it.
       - uses: android-actions/setup-android@v3
-
-      - name: NDK and CMake
-        run: sdkmanager --install "ndk;29.0.14206865" "cmake;3.31.6" > /dev/null
+        with:
+          packages: platform-tools ndk;29.0.14206865 cmake;3.31.6
+          log-accepted-android-sdk-licenses: false
 
       - uses: gradle/actions/setup-gradle@v4
 
