@@ -25,3 +25,4 @@ binaryx    --fill 0.92
 wickit     --fill 0.55
 mote       --fill 0.55   (redrawn as a gem, recoloured to cerulean, Dec 2026)
 prismite   --fill 0.717 --flip all   (src recoloured from mint to sapphire, Dec 2026)
+spinnet    --fill 0.62

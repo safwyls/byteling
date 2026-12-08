@@ -33,3 +33,4 @@ singulon   --fill 0.97
 pulsyx     --fill 0.92 --ref 0,1,3,4,5,6,7
 binaryx    --fill 0.92
 wickit     --fill 0.55
+spinnet    --fill 0.62
