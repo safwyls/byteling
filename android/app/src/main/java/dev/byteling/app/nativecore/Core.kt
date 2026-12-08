@@ -64,6 +64,10 @@ object Core {
     external fun builtinInfo(name: String): IntArray?
     external fun backgroundTick(dir: String, now: Long, tz: Int): Int
     external fun petName(): String
+    /** The pet as a .bkp file, the same format boards write to their SD card. */
+    external fun backup(): ByteArray?
+    /** Replaces the phone's pet from a .bkp file (the phone's or a board's); "" or what was wrong. */
+    external fun restore(data: ByteArray): String
     /** The current screen as ARGB pixels, W x H. */
     external fun framePixels(): IntArray
 

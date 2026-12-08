@@ -149,6 +149,18 @@ public class T {
     String st2 = Core.command("state");
     check((bg & 4) != 0 || st2.contains("\"alive\":0"), "background tick ran: flags " + bg);
     check(st2.contains("\"ageMin\":"), "state after a day: " + st2.replaceAll(".*(\"hunger\":\\d+,\"strength\":\\d+).*", "$1"));
+    // a backup file: made, the pet replaced by a new egg, then restored from it
+    {
+      byte[] bk = Core.backup();
+      check(bk != null && bk.length > 60 + 280 && bk[0] == 'B' && bk[1] == 'Y' && bk[2] == 'B' && bk[3] == 'K', "backup file made (" + (bk == null ? 0 : bk.length) + " bytes)");
+      Core.command("newegg yes");
+      check(Core.command("state").contains("\"species\":\"egg\""), "a new egg replaced it");
+      byte[] bad = bk.clone(); bad[bad.length - 1] ^= 1;
+      check(Core.restore(bad).contains("damaged"), "a damaged backup is refused");
+      check(Core.restore(new byte[] {1, 2, 3}).length() > 0, "a file that isn't a backup is refused");
+      String rr = Core.restore(bk);
+      check(rr.isEmpty() && Core.command("state").contains("\"species\":\"hexmoth\""), "restored from the backup: '" + rr + "'");
+    }
     // reload from disk in a "new process": same pet
     Core.save();
     byte[] disk = Files.readAllBytes(Paths.get(dir, "pet.bin"));

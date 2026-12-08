@@ -1,5 +1,6 @@
 // The microSD card: see card.h for what's kept where.
 #include "card.h"
+#include "backup.h"
 #ifdef CARD_HOST_TEST
 #include "card_host_test.h"   // tools/: a folder on the desktop stands in for the card
 #else
@@ -181,6 +182,7 @@ const char* boardShort(const char* id) {
   if (strstr(id, "c6")) return "C6";
   if (!strcmp(id, "esp32-lcd")) return "S3";
   if (strstr(id, "amoled")) return "AMOLED";
+  if (!strcmp(id, "android")) return "PHONE";   // a backup file the app saved, copied onto the card
   return "?";
 }
 
@@ -378,18 +380,7 @@ void archiveLives() {
 
 // ---- backups ----------------------------------------------------------------------------------
 
-struct BackupHdr {
-  char magic[4];          // "BYBK"
-  uint16_t version, hdrSize;
-  uint32_t saved;         // real time
-  uint32_t uid;
-  char board[16];
-  char pet[12];           // its name, for lists
-  uint8_t species, alive, _p[2];
-  uint16_t petSize, settingsSize, historySize, _p2;
-  uint32_t crc;           // of everything after the header
-};
-static_assert(sizeof(BackupHdr) == 60, "backup layout");
+// BackupHdr: backup.h (the phone app reads and writes the same files)
 
 uint32_t payloadCrc() {
   uint32_t a = apiCrc32((const uint8_t*)&hostPet(), sizeof(Pet));

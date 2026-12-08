@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.byteling.app.AppViewModel
 import dev.byteling.app.Sprites
+import dev.byteling.app.nativecore.Core
 
 @Composable
 fun SettingsScreen(vm: AppViewModel, onSay: (String) -> Unit) {
@@ -48,6 +50,13 @@ fun SettingsScreen(vm: AppViewModel, onSay: (String) -> Unit) {
     val pet by vm.petSettings.collectAsState()
     LaunchedEffect(Unit) { vm.loadPetSettings() }
     var newEgg by remember { mutableStateOf(false) }
+    var restoreUri by remember { mutableStateOf<Uri?>(null) }
+    val backupFile = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri: Uri? ->
+        if (uri != null) vm.backupTo(uri)
+    }
+    val restoreFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+        if (uri != null) restoreUri = uri
+    }
 
     Column(Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp)) {
         Card("Controls") {
@@ -63,6 +72,14 @@ fun SettingsScreen(vm: AppViewModel, onSay: (String) -> Unit) {
             val s = pet
             if (s != null) SettingsEditor(s, onSet = { k, v -> vm.petSet(k, v) }, boardOnly = false)
             Spacer(Modifier.height(8.dp))
+            Row {
+                FilledTonalButton(onClick = { backupFile.launch(vm.backupFileName()) }, modifier = Modifier.weight(1f)) { Text("Back up to a file") }
+                Spacer(Modifier.width(8.dp))
+                OutlinedButton(onClick = { restoreFile.launch(arrayOf("*/*")) }, modifier = Modifier.weight(1f)) { Text("Restore from a file") }
+            }
+            Text("A .bkp file, the same kind boards keep on their SD card: a board's backup restores here too.",
+                color = Pal.dim, fontSize = 12.sp)
+            Spacer(Modifier.height(8.dp))
             OutlinedButton(onClick = { newEgg = true }) { Text("New egg", color = Pal.warn) }
         }
         SpritesCard(onSay)
@@ -72,6 +89,15 @@ fun SettingsScreen(vm: AppViewModel, onSay: (String) -> Unit) {
                 color = Pal.dim, fontSize = 13.sp)
         }
         Spacer(Modifier.height(24.dp))
+    }
+    restoreUri?.let { uri ->
+        AlertDialog(
+            onDismissRequest = { restoreUri = null },
+            title = { Text("Replace your phone's pet?") },
+            text = { Text("${Core.petName()} is replaced by the pet in the file. Back it up first if you want to keep it.") },
+            confirmButton = { TextButton(onClick = { restoreUri = null; vm.restoreFrom(uri) }) { Text("Replace") } },
+            dismissButton = { TextButton(onClick = { restoreUri = null }) { Text("Cancel") } },
+        )
     }
     if (newEgg) AlertDialog(
         onDismissRequest = { newEgg = false },

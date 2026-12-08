@@ -14,6 +14,7 @@
 #include <mutex>
 #include <string>
 #include "api.h"
+#include "backup.h"
 #include "battle.h"
 #include "config.h"
 #include "gfx.h"
@@ -571,6 +572,70 @@ JFN(jintArray, framePixels)(JNIEnv* env, jobject) {
   }
   env->ReleaseIntArrayElements(out, o, 0);
   return out;
+}
+
+// The pet as a backup file, in the same format boards write to their SD card (backup.h).
+JFN(jbyteArray, backup)(JNIEnv* env, jobject) {
+  std::lock_guard<std::mutex> l(gLock);
+  if (!gReady) return nullptr;
+  BackupHdr h = {};
+  memcpy(h.magic, "BYBK", 4);
+  h.version = 1;
+  h.hdrSize = sizeof h;
+  h.saved = (uint32_t)time(nullptr);
+  strncpy(h.board, "android", sizeof h.board - 1);
+  strncpy(h.pet, gSettings.nick[0] ? gSettings.nick : SPECIES[gPet.species].name, sizeof h.pet - 1);
+  h.species = gPet.species;
+  h.alive = gPet.alive;
+  h.petSize = sizeof(Pet);
+  h.settingsSize = sizeof(Settings);
+  h.historySize = sizeof(History);
+  size_t k = sizeof(Pet) + sizeof(Settings) + sizeof(History);
+  std::string buf(sizeof h + k, '\0');
+  uint8_t* body = (uint8_t*)&buf[sizeof h];
+  memcpy(body, &gPet, sizeof(Pet));
+  memcpy(body + sizeof(Pet), &gSettings, sizeof(Settings));
+  memcpy(body + sizeof(Pet) + sizeof(Settings), &gHistory, sizeof(History));
+  h.crc = apiCrc32(body, k);
+  memcpy(&buf[0], &h, sizeof h);
+  jbyteArray out = env->NewByteArray((jsize)buf.size());
+  env->SetByteArrayRegion(out, 0, (jsize)buf.size(), (const jbyte*)buf.data());
+  return out;
+}
+
+// Replaces the phone's pet with one from a backup file (the phone's own or a board's). Brings its
+// history, name and rules (difficulty, mortal); keeps the phone's own setup. It carries on from now,
+// as on a board: the time since it was saved isn't lived through. Returns "" or what was wrong.
+JFN(jstring, restore)(JNIEnv* env, jobject, jbyteArray data) {
+  std::lock_guard<std::mutex> l(gLock);
+  if (!gReady) return env->NewStringUTF("not ready");
+  jsize n = data ? env->GetArrayLength(data) : 0;
+  std::string raw((size_t)n, '\0');
+  if (n) env->GetByteArrayRegion(data, 0, n, (jbyte*)&raw[0]);
+  BackupHdr h;
+  if ((size_t)n < sizeof h) return env->NewStringUTF("not a Byteling backup");
+  memcpy(&h, raw.data(), sizeof h);
+  if (memcmp(h.magic, "BYBK", 4) || h.hdrSize != sizeof h) return env->NewStringUTF("not a Byteling backup");
+  if (h.petSize != sizeof(Pet) || h.historySize != sizeof(History) || h.settingsSize > sizeof(Settings) + 64)
+    return env->NewStringUTF("made by a different version");
+  size_t k = (size_t)h.petSize + h.settingsSize + h.historySize;
+  if ((size_t)n < sizeof h + k) return env->NewStringUTF("the file is cut short");
+  const uint8_t* body = (const uint8_t*)raw.data() + sizeof h;
+  if (apiCrc32(body, k) != h.crc) return env->NewStringUTF("the backup is damaged");
+  Pet pet;
+  memcpy(&pet, body, sizeof pet);
+  if (!petValid(pet)) return env->NewStringUTF("not a valid pet");
+  Settings s = gSettings;
+  settingsFromBytes(s, body + h.petSize, h.settingsSize);
+  memcpy(gSettings.nick, s.nick, sizeof gSettings.nick);
+  gSettings.difficulty = s.difficulty;
+  gSettings.mortal = s.mortal;
+  memcpy(&gHistory, body + h.petSize + h.settingsSize, sizeof(History));
+  gHistoryDirty = true;
+  gPet = pet;
+  if (gWorld.now) gPet.lastTick = gWorld.now;
+  hostPetReplaced();   // saves
+  return env->NewStringUTF("");
 }
 
 JFN(jstring, petName)(JNIEnv* env, jobject) {

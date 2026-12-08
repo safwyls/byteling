@@ -280,6 +280,45 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    // ---- backup files: the same .bkp format boards keep on their SD card ----
+    fun backupFileName(): String {
+        val name = Core.petName().lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifEmpty { "pet" }
+        val day = java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date())
+        return "byteling-$name-$day.bkp"
+    }
+
+    fun backupTo(uri: android.net.Uri) = viewModelScope.launch {
+        val ok = withContext(Dispatchers.IO) {
+            runCatching {
+                val data = Core.backup() ?: return@runCatching false
+                ctx.contentResolver.openOutputStream(uri, "wt")?.use { it.write(data) } != null
+            }.getOrDefault(false)
+        }
+        say(if (ok) "Backed up ${Core.petName()}" else "Couldn't write the backup")
+    }
+
+    fun restoreFrom(uri: android.net.Uri) = viewModelScope.launch {
+        val data = withContext(Dispatchers.IO) {
+            runCatching {
+                ctx.contentResolver.openInputStream(uri)?.use { input ->   // a backup is a few KB; stop at 256 KB
+                    val out = java.io.ByteArrayOutputStream()
+                    val buf = ByteArray(8192)
+                    while (true) {
+                        val r = input.read(buf)
+                        if (r < 0) break
+                        out.write(buf, 0, r)
+                        if (out.size() > 256 * 1024) return@use null
+                    }
+                    out.toByteArray()
+                }
+            }.getOrNull()
+        }
+        if (data == null) { say("Couldn't read that file"); return@launch }
+        val err = withContext(Dispatchers.Default) { Core.restore(data) }
+        say(if (err.isEmpty()) "Restored ${Core.petName()}" else "Couldn't restore: $err")
+        if (err.isEmpty()) loadPetSettings()
+    }
+
     fun copyBoardToPhone() = viewModelScope.launch {
         _busy.value = "Bringing the board's Byteling over…"
         try {

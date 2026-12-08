@@ -28,5 +28,7 @@ public class Core {
   public static native int[] builtinInfo(String name);
   public static native int backgroundTick(String dir, long now, int tz);
   public static native String petName();
+  public static native byte[] backup();
+  public static native String restore(byte[] data);
   public static native int[] framePixels();
 }

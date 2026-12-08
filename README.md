@@ -274,6 +274,11 @@ The APK (source in `android/`) is a Byteling on your phone and a hub for the boa
   and copy a pet either way. The pet record is the same 280 bytes on both, sent in chunks with a CRC check.
   The game's own LINK screen also lists a connected board.
 - **Sprites:** import the same PNG sheets as the web page for the phone's pet, or save any sheet as a template.
+- **Backup files:** Settings → *Back up to a file* saves the phone's pet (with its name, rules and history)
+  as a `.bkp`, the same format boards keep on their SD card; *Restore from a file* brings one back, the
+  phone's own or a board's. To restore a phone backup on a board, copy it onto the card as
+  `byteling/<any 8 letters>/backup.bkp` (`byteling/phonepet/backup.bkp`, say); it shows up in the board's
+  RESTORE A PET list as from the PHONE.
 
 Build: `cd android && ./gradlew assembleRelease` (needs the Android SDK with NDK 29 and CMake 3.31; the app
 compiles `firmware/byteling/*.cpp` directly). `android/tools/jni-test/run.sh` tests the app's native host
