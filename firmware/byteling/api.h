@@ -33,8 +33,8 @@ Pet& hostPet();
 const World& hostWorld();
 void hostSettingsChanged(bool wifi);   // save settings; reconnect if the WiFi details changed
 void hostPetReplaced();                // a pet arrived from the phone: save it, reset the screen
-// From the phone app, for boards without their own internet (the e-ink board). Boards that keep
-// their own clock and weather may ignore these.
+// From the phone app, for a board that hasn't been given WiFi. Boards that keep their own clock
+// and weather may ignore these.
 void hostSetTime(uint32_t unixUtc, int32_t tz);
 void hostSetWeather(int code, float tempC, bool isDay, const char* place);
 

@@ -78,10 +78,9 @@ fun BoardScreen(vm: AppViewModel, requestBle: (() -> Unit) -> Unit) {
                     BoardPetCard(state!!)
                     CareCard(vm, state!!)
                     SyncCard(vm, busy)
-                    val eink = state!!.optString("board") == "wio-eink"
-                    if (eink) BoardSpritesCard(vm) else BoardWifiCard(vm, state!!)
-                    BoardSettingsCard(vm, eink)
-                    if (!eink) SdCardCard(vm) { page = it }
+                    BoardWifiCard(vm, state!!)
+                    BoardSettingsCard(vm)
+                    SdCardCard(vm) { page = it }
                     BoardLogCard(vm)
                 } else Card { Text("Connected, waiting for the board…", color = Pal.dim) }
                 Card {
@@ -316,42 +315,13 @@ private fun BoardWifiCard(vm: AppViewModel, s: JSONObject) {
 }
 
 @Composable
-private fun BoardSpritesCard(vm: AppViewModel) {
-    var target by remember { mutableStateOf<String?>(null) }
-    val pick = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.GetContent()
-    ) { uri: android.net.Uri? ->
-        val name = target ?: return@rememberLauncherForActivityResult
-        if (uri != null) vm.uploadBoardSprite(name, uri)
-    }
-    Card("Board art (e-ink)") {
-        Text("Pick a PNG for any sheet. It's turned into the board's four greys here and sent over Bluetooth. " +
-            "Creatures: up to 8 square frames of at most 64 px (64 is best). Icons 16 px, items 24 px, " +
-            "scenes one 250x90 picture. The board has room for about two custom sheets.",
-            color = Pal.dim, fontSize = 12.sp)
-        val spoil = rememberSpoilers()
-        SpoilerToggle(spoil)
-        for (sh in dev.byteling.app.Sprites.SHEETS) {
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.weight(1f)) {
-                    Text(sh.label, color = Pal.text, fontSize = 14.sp)
-                    FormText(sh.name, spoil.value)
-                }
-                TextButton(onClick = { target = sh.name; pick.launch("image/png") }) { Text("Upload") }
-                TextButton(onClick = { vm.revertBoardSprite(sh.name) }) { Text("Revert") }
-            }
-        }
-    }
-}
-
-@Composable
-private fun BoardSettingsCard(vm: AppViewModel, eink: Boolean) {
+private fun BoardSettingsCard(vm: AppViewModel) {
     val set by vm.boardSettings.collectAsState()
     LaunchedEffect(Unit) { vm.loadBoardSettings() }
     var newEgg by remember { mutableStateOf(false) }
     Card("Board settings") {
         val s = set ?: run { Text("Loading…", color = Pal.dim); return@Card }
-        SettingsEditor(s, onSet = { k, v -> vm.boardSet(k, v) }, boardOnly = true, eink = eink)
+        SettingsEditor(s, onSet = { k, v -> vm.boardSet(k, v) }, boardOnly = true)
         Spacer(Modifier.height(8.dp))
         OutlinedButton(onClick = { newEgg = true }) { Text("New egg on the board", color = Pal.warn) }
     }
@@ -370,7 +340,7 @@ fun tempText(c: Double, f: Boolean): String =
 
 /** Shared by the board and phone settings: the keys the firmware's `set` command takes. */
 @Composable
-fun SettingsEditor(s: JSONObject, onSet: (String, String) -> Unit, boardOnly: Boolean, eink: Boolean = false) {
+fun SettingsEditor(s: JSONObject, onSet: (String, String) -> Unit, boardOnly: Boolean) {
     var nick by remember(s) { mutableStateOf(s.optString("nick")) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(nick, { nick = it.take(11) }, label = { Text("Nickname (blank = species)") }, singleLine = true,
@@ -405,18 +375,7 @@ fun SettingsEditor(s: JSONObject, onSet: (String, String) -> Unit, boardOnly: Bo
     ToggleRow("Pets can die (neglect, illness, old age)", s.optInt("mortal") != 0) { onSet("mortal", if (it) "1" else "0") }
     ToggleRow("Real weather affects care", s.optInt("weatherfx") != 0) { onSet("weatherfx", if (it) "1" else "0") }
     ToggleRow("Temperatures in Fahrenheit", s.optInt("tempf") != 0) { onSet("tempf", if (it) "1" else "0") }
-    if (boardOnly && eink) {
-        ToggleRow("Screen upside down", s.optInt("flip") != 0) { onSet("flip", if (it) "1" else "0") }
-        ToggleRow("Buzzer when it calls", s.optInt("sound") != 0) { onSet("sound", if (it) "1" else "0") }
-        Text("LoRa band (both Bytelings must match)", color = Pal.dim, fontSize = 13.sp)
-        Row {
-            for ((v, label) in listOf(0 to "US 915 MHz", 1 to "EU 869 MHz")) {
-                val on = s.optInt("lora") == v
-                if (on) Button(onClick = {}) { Text(label) } else OutlinedButton(onClick = { onSet("lora", "$v") }) { Text(label) }
-                Spacer(Modifier.width(6.dp))
-            }
-        }
-    } else if (boardOnly) {
+    if (boardOnly) {
         ToggleRow("Screen upside down", s.optInt("flip") != 0) { onSet("flip", if (it) "1" else "0") }
         if (s.optBoolean("speaker")) {
             Text("Sound", color = Pal.dim, fontSize = 13.sp)

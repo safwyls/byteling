@@ -338,44 +338,6 @@ The built-in art started as generated images, kept in `sprites/source/` with the
 The first, procedural art is in `sprites/legacy-v1/` (from `tools/gen_creatures.py` and
 `tools/gen_ui.py`). Without a scene picture the game still draws its own sky.
 
-## Wio Tracker L1 E-Ink version
-
-The same game runs on Seeed's Wio Tracker L1 E-Ink (nRF52840, 2.13" 250 x 122 e-ink, trackball,
-SX1262 LoRa, GPS). The rules, pet records and phone protocol are shared, so the phone app works
-with it the same way, and a pet can be copied between the phone, the colour board and the e-ink one.
-
-**Flashing.** Double-tap the board's reset button: a drive called TRACKER L1 appears. Drag
-`release/byteling-wio-eink.uf2` onto it. To go back to Meshtastic, do the same with Meshtastic's UF2
-for the L1 E-Ink. The firmware is built for the S140 7.3.0 SoftDevice the board ships with.
-
-**Controls.**
-- Trackball left/right moves along the icon bar; up/down moves in menus.
-- Clicking the trackball selects.
-- The user button goes back.
-- On the death screen, hold the trackball down to start a new egg.
-
-**What's different on e-ink.**
-- The screen updates on input and on events instead of animating: the pet takes a step every 20 s
-  while awake. A full refresh runs after 20 fast ones, and every half hour, to clear ghosting.
-- The art is in four greys, dithered for the black-and-white panel: creatures at 64 px, items at
-  24 px, icons at 16 px, scenes at 250 x 90. `tools/eink_assets.py` rebuilds it from
-  `sprites/source/` into `firmware/byteling_eink/gsprite_data.cpp`.
-- Training is a turn-based game (aim high or low past the dummy's shield) instead of the timing
-  and shake games. Wild battles start with the same aim choice for a bonus.
-- **Clock and weather.** There's no WiFi. The phone app sends the time and weather whenever it
-  connects and every 30 minutes after. Until then, the GPS sets the clock once it gets a fix
-  (it switches itself off after that, or after 10 minutes).
-- **Battles and gifts between two e-ink Bytelings go over LoRa.** Both players open LINK; the
-  radio only listens while that screen is open. The band is US 915 MHz by default (EU 869 MHz in
-  settings), and both boards must match. Battles with the phone's pet go over Bluetooth, as before.
-- Custom art is converted by the phone app (Board tab > Board art) and stored on the board. There
-  is room for about two custom sheets.
-
-**Building.** `firmware/tools/build_eink.sh <arduino-cli> [config]` stages the shared core next to
-`firmware/byteling_eink/` and builds with the Adafruit nRF52 core, a board entry for the L1 (variant
-from Meshtastic) and RadioLib. `firmware/tools/run_eink_sim.sh` runs the e-ink UI on the desktop
-and writes what the panel would show.
-
 ## Power
 
 The screen turns off after 45 s idle (30 s on the C6 and the AMOLED-1.8, which dim first); a press

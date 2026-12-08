@@ -1,4 +1,0 @@
-compiler.path=/usr/bin/
-tools.nrfutil.cmd=true
-compiler.arm.cmsis.c.flags="-I/home/claude/nrf/cmsis/CMSIS/Core/Include/" "-I/home/claude/nrf/cmsis/CMSIS/DSP/Include/"
-compiler.arm.cmsis.ldflags=

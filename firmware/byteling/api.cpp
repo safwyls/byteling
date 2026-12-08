@@ -183,7 +183,7 @@ int apiSettings(char* buf, size_t n) {
         s.sleepMin, s.bright, s.flip, s.mortal, s.weatherFx, (long)s.tzManual);
   o.add(",\"lat\":%.4f,\"lon\":%.4f,\"ssid\":", s.lat, s.lon);
   o.str(s.ssid);
-  o.add(",\"lora\":%u,\"sound\":%u,\"tempf\":%u,\"difficulty\":\"%s\",\"battcal\":%.2f", s.loraBand, s.sound,
+  o.add(",\"sound\":%u,\"tempf\":%u,\"difficulty\":\"%s\",\"battcal\":%.2f", s.sound,
         s.tempF, difficultyName(s.difficulty), s.battCal / 100.f);
   o.add(",\"music\":%u,\"speaker\":%s", s.music, hostHasSpeaker() ? "true" : "false");
   o.add(",\"steps\":%u,\"canSteps\":%d", s.stepsOff ? 0 : 1, hostCountsSteps() ? 1 : 0);
@@ -236,9 +236,6 @@ bool apiSet(const char* k, const char* v, bool& wifi) {
     if (*v && strncmp(v, "http://", 7) && strncmp(v, "https://", 8)) return false;
     if (strlen(v) >= sizeof s.webhook) return false;
     copyStr(s.webhook, sizeof s.webhook, v);
-  } else if (!strcmp(k, "lora")) {
-    if (!parseInt(v, 0, 1, x)) return false;
-    s.loraBand = (uint8_t)x;
   } else if (!strcmp(k, "difficulty")) {  // easy / normal / hard (or 0 normal, 1 easy, 2 hard)
     int d = -1;
     for (int i = 0; i < DIFF_COUNT; i++)

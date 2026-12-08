@@ -72,8 +72,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 delay(if (ok) 30 * 60_000L else 5 * 60_000L)
             }
         }
-        // Boards without WiFi (the e-ink one) get the phone's clock and weather when they connect,
-        // and every 30 minutes after; boards with their own internet ignore them.
+        // The board gets the phone's clock and weather when it connects, and every 30 minutes after:
+        // a board that hasn't been given WiFi can use them; one with its own internet ignores them.
         viewModelScope.launch {
             board.status.collect { st ->
                 if (st == BoardLink.Status.CONNECTED) pushClockAndWeather()
@@ -238,34 +238,6 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         board.send("time ${System.currentTimeMillis() / 1000} ${java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis()) / 1000}")
         if (Weather.lastCode >= 0)
             board.send("weather ${Weather.lastCode} ${"%.1f".format(java.util.Locale.US, Weather.lastTemp)} ${if (Weather.lastDay) 1 else 0} ${Weather.lastPlace}")
-    }
-
-    // ---- art for the e-ink board: converted here, sent in base64 chunks, checked by CRC ----
-    fun uploadBoardSprite(name: String, uri: android.net.Uri) = viewModelScope.launch {
-        val app = getApplication<android.app.Application>()
-        val bmp = app.contentResolver.openInputStream(uri)?.use {
-            android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inScaled = false })
-        } ?: run { say("Couldn't read that image"); return@launch }
-        val (data, err) = EinkSprites.convert(name, bmp)
-        if (data == null) { say(err ?: "Can't use that image"); return@launch }
-        _busy.value = "Sending art to the board…"
-        try {
-            for (off in data.indices step 90) {
-                val chunk = data.copyOfRange(off, minOf(data.size, off + 90))
-                val r = board.requestObj("gsprput $name $off ${b64(chunk)}")
-                if (r?.optBoolean("ok") != true) { say("Upload failed: ${r?.optString("err") ?: "no answer"}"); return@launch }
-            }
-            val crc = java.util.zip.CRC32().apply { update(data) }.value
-            val r = board.requestObj("gsprcommit $name ${data.size} $crc")
-            say(if (r?.optBoolean("ok") == true) "The board is using your art for $name" else "Upload failed: ${r?.optString("err") ?: "no answer"}")
-        } finally {
-            _busy.value = null
-        }
-    }
-
-    fun revertBoardSprite(name: String) = viewModelScope.launch {
-        val r = board.requestObj("gsprdel $name")
-        say(if (r?.optBoolean("ok") == true) "The board is back to its own art for $name" else "Couldn't revert $name")
     }
 
     fun giftToBoard(item: String) {

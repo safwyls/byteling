@@ -22,7 +22,7 @@ struct Event {
 };
 constexpr int EVENT_LOG = 24;
 
-// Gifts. Their numbers travel between boards and phones (ESP-NOW, LoRa, BLE): only append.
+// Gifts. Their numbers travel between boards and phones (ESP-NOW, BLE): only append.
 enum Item : uint8_t { ITEM_TREAT, ITEM_PILL, ITEM_ENERGY, ITEM_COUNT };
 
 struct Pet {

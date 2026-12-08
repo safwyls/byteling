@@ -1,9 +1,10 @@
 # Byteling: notes for working on it
 
 One game core (`firmware/byteling/`: pet rules, UI, sprites, API) runs on every target:
-ESP32-S3-LCD-1.47B and ESP32-C6-Touch-LCD-1.47 (Arduino, `firmware/byteling/`), Wio Tracker L1
-E-Ink (nRF52840, `firmware/byteling_eink/` plus the shared core), the Android app (NDK, `android/`)
-and the Miyoo Mini (Onion OS, `firmware/miyoo/`). A change to the core changes all of them.
+ESP32-S3-LCD-1.47B, ESP32-C6-Touch-LCD-1.47 and ESP32-S3-Touch-AMOLED-1.8 (Arduino,
+`firmware/byteling/`), the Android app (NDK, `android/`) and the Miyoo Mini (Onion OS,
+`firmware/miyoo/`). A change to the core changes all of them. (The Wio Tracker L1 E-Ink port was
+dropped in Dec 2026; it's in git history before that.)
 
 ## Hard constraints
 
@@ -29,12 +30,11 @@ and the Miyoo Mini (Onion OS, `firmware/miyoo/`). A change to the core changes a
 ## Before shipping a change
 
     sh firmware/tools/run_card_test.sh      # SD card logic (host)
-    bash firmware/tools/run_sim.sh          # colour UI, 95 frames
-    bash firmware/tools/run_eink_sim.sh     # e-ink UI
+    bash firmware/tools/run_sim.sh          # colour UI, 130 frames (SIM_FLAGS="-DGFX_H=263 -DSPRITES_HD=1": tall)
     sh firmware/tools/run_miyoo_test.sh     # Miyoo build under qemu-arm
     sh android/tools/jni-test/run.sh        # app's native core
 
-Then build all targets (`firmware/tools/build.sh`, `build_c6.sh`, `build_eink.sh`, `build_miyoo.sh`,
+Then build all targets (`firmware/tools/build.sh`, `build_c6.sh`, `build_amoled.sh`, `build_miyoo.sh`,
 `./gradlew assembleRelease` in `android/`). Read the diff before calling it done.
 
 The desktop tests can't see sleep, heap fragmentation or radio behaviour. Changes in those areas
