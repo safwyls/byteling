@@ -63,13 +63,38 @@ def poses(rgba, n=8, alpha_cut=128, min_px=6):
         return dist[j][c["sl"]][lab[c["sl"]] == c["id"]].min()
     bodies = [max(g, key=lambda c: c["area"]) if g else None for g in groups]
     regroup = [[] for _ in range(n)]
+    loose = []
     for j, g in enumerate(groups):
         for c in g:
             if bodies[j] is None or c is bodies[j] or c["area"] >= 0.2 * bodies[j]["area"]:
                 regroup[j].append(c)
             else:
-                k = min((i for i in range(n) if bodies[i] is not None), key=lambda i: gap(c, i))
-                regroup[k].append(c)
+                loose.append(c)
+    # Pieces of one effect (three speed lines, a ring of sparkles) sit close together and
+    # belong to the same pose, so they move as a cluster: pieces within `near` px of each
+    # other join up, and a cluster goes to the pose with the smallest mean gap to its members.
+    near = 0.02 * a.shape[0]
+    def bbox_gap(c, d):
+        (y0, x0), (y1, x1) = [(s.start, s.stop) for s in c["sl"]], [(s.start, s.stop) for s in d["sl"]]
+        dy = max(0, max(y0[0], y1[0]) - min(y0[1], y1[1]))
+        dx = max(0, max(x0[0], x1[0]) - min(x0[1], x1[1]))
+        return (dx * dx + dy * dy) ** 0.5
+    root = list(range(len(loose)))
+    def find(i):
+        while root[i] != i:
+            i = root[i]
+        return i
+    for i in range(len(loose)):
+        for j in range(i + 1, len(loose)):
+            if bbox_gap(loose[i], loose[j]) <= near:
+                root[find(i)] = find(j)
+    clusters = {}
+    for i, c in enumerate(loose):
+        clusters.setdefault(find(i), []).append(c)
+    live = [i for i in range(n) if bodies[i] is not None]
+    for cl in clusters.values():
+        k = min(live, key=lambda i: sum(gap(c, i) for c in cl) / len(cl))
+        regroup[k].extend(cl)
     groups = regroup
     frames = []
     for g in groups:
