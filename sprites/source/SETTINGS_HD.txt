@@ -36,3 +36,4 @@ wickit     --fill 0.55
 spinnet    --fill 0.62
 chrysalix  --fill 0.72
 bitrot     --fill 0.84
+noctarch   --fill 0.97
