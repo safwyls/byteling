@@ -21,7 +21,13 @@
 #include "pet.h"
 #include "history.h"
 #include "sprites.h"
+#include "touchgest.h"
 #include "ui.h"
+
+// How far a finger must travel (frame pixels) for a swipe, as on the AMOLED-1.8.
+#ifndef SWIPE_PX
+#define SWIPE_PX 28
+#endif
 
 #define LOG(...) __android_log_print(ANDROID_LOG_INFO, "byteling", __VA_ARGS__)
 
@@ -38,6 +44,13 @@ int64_t gDirtyMs = 0, gLastMs = 0;
 int64_t gOffset = 0;          // game clock - real clock (speed x10 / x60)
 float gOffsetFrac = 0;
 std::deque<std::string> gEvents;
+// The finger on the game screen, in frame pixels (the Kotlin side maps it), and the gestures it makes.
+bool gTouchDown = false;
+int16_t gTouchX = 0, gTouchY = 0;
+TouchGestures gGestures;
+// Sounds the game asked for since the Kotlin side last collected them, and the music it wants.
+std::deque<uint8_t> gSounds;
+uint8_t gMusic = MUS_NONE;
 uint32_t gDuelSeed = 0;
 int64_t gLastGiftMs = -1;
 // A challenge waiting for the player: from a phone nearby, or from the connected board (uid 1).
@@ -121,6 +134,7 @@ void initLocked(const char* dir, int64_t real, int tz) {
   historyAdopt(gPet);
   gfx::fb = gFb;
   uiInit(&gPet);
+  uiSetTouch(true);
   gReady = true;
   tick(real);
   LOG("core ready: species %d, gen %d", gPet.species, gPet.generation);
@@ -166,6 +180,13 @@ bool hostLinkGift(uint32_t uid, uint8_t item) {
   return true;
 }
 void hostSleepNow() {}
+// The phone plays these (SoundPlayer.kt), at the volume in Settings. Outside the namespace, so they
+// replace api.cpp's weak defaults.
+void hostSound(uint8_t id) {
+  if (gSettings.sound && id < SND_COUNT && gSounds.size() < 16) gSounds.push_back(id);
+}
+void hostMusic(uint8_t id) { gMusic = id < MUS_COUNT ? id : MUS_NONE; }
+bool hostHasSpeaker() { return true; }
 static bool gStepSensor = false;   // the phone has a step counter and the app may read it
 bool hostCountsSteps() { return gStepSensor; }
 void hostNewEgg() {
@@ -240,6 +261,8 @@ JFN(jint, frame)(JNIEnv* env, jobject, jobject bitmap, jboolean press, jboolean 
   in.tiltR = tiltR;
   in.jolt = jolt;
   in.ms = (uint32_t)ms;
+  gGestures.feed(gTouchDown, gTouchX, gTouchY, (uint32_t)ms, SWIPE_PX, in);
+  gMusic = MUS_NONE;   // the frame asks again for the music it wants
   uiFrame(in, gWorld);
   if (bitmap) {
     AndroidBitmapInfo info;
@@ -255,6 +278,30 @@ JFN(jint, frame)(JNIEnv* env, jobject, jobject bitmap, jboolean press, jboolean 
   if (gHistoryDirty && !gDirty) hostSave();
   if (gDirty && ms - gDirtyMs > 2000) saveNow();
   return (petCalling(gPet) && gPet.alive ? 1 : 0) | (uiBusy() ? 2 : 0) | (gPet.alive ? 4 : 0);
+}
+
+// The game frame's height: 263, the AMOLED-1.8's layout (gfx.h).
+JFN(jint, height)(JNIEnv*, jobject) { return gfx::H; }
+
+// The finger on the game screen, in frame pixels; read by the next frame.
+JFN(void, touch)(JNIEnv*, jobject, jboolean down, jint x, jint y) {
+  std::lock_guard<std::mutex> l(gLock);
+  gTouchDown = down;
+  gTouchX = (int16_t)(x < 0 ? 0 : x >= gfx::W ? gfx::W - 1 : x);
+  gTouchY = (int16_t)(y < 0 ? 0 : y >= gfx::H ? gfx::H - 1 : y);
+}
+
+// What to play: [volume 0-3, music wanted (MusicId, 0 = none), sound ids since the last call...].
+JFN(jintArray, audio)(JNIEnv* env, jobject) {
+  std::lock_guard<std::mutex> l(gLock);
+  int n = 2 + (int)gSounds.size();
+  jintArray out = env->NewIntArray(n);
+  jint* o = env->GetIntArrayElements(out, nullptr);
+  o[0] = gSettings.sound;
+  o[1] = gMusic;
+  for (int i = 2; i < n; i++) { o[i] = gSounds.front(); gSounds.pop_front(); }
+  env->ReleaseIntArrayElements(out, o, 0);
+  return out;
 }
 
 // The phone's step counter: whether there is one the app may read, and steps walked since the
@@ -511,7 +558,7 @@ JFN(jint, backgroundTick)(JNIEnv* env, jobject, jstring dir, jlong now, jint tz)
   return (petCalling(gPet) && gPet.alive ? 1 : 0) | (gPet.alive ? 4 : 0);
 }
 
-// The current screen as ARGB pixels (320 x 172), for screenshots.
+// The current screen as ARGB pixels (W x H), for screenshots.
 JFN(jintArray, framePixels)(JNIEnv* env, jobject) {
   std::lock_guard<std::mutex> l(gLock);
   const int n = gfx::W * gfx::H;

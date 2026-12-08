@@ -17,6 +17,11 @@ object PetInput {
     @Volatile var tiltL = false
     @Volatile var tiltR = false
     @Volatile var jolt = 0f
+    // a finger on the game screen, in frame pixels
+    @Volatile var touchDown = false
+    @Volatile var touchLatched = false  // went down since the last frame (a tap shorter than a frame still counts)
+    @Volatile var touchX = 0
+    @Volatile var touchY = 0
     // accelerometer tilt state (same feel as the board)
     var armed = true
     var dir = 0

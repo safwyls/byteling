@@ -10,7 +10,8 @@ object Core {
     init { System.loadLibrary("byteling") }
 
     const val W = 320
-    const val H = 172
+    /** The frame's height: 263, the AMOLED-1.8's layout, which has room for a bigger scene. */
+    val H: Int = height()
 
     // frame() result bits
     const val CALLING = 1
@@ -20,6 +21,11 @@ object Core {
     external fun init(dir: String, now: Long, tz: Int)
     external fun frame(bitmap: Bitmap?, press: Boolean, dbl: Boolean, clear: Boolean, hold: Float,
                        tiltL: Boolean, tiltR: Boolean, jolt: Float, ms: Long, now: Long, tz: Int): Int
+    external fun height(): Int
+    /** The finger on the game screen, in frame pixels; the next frame turns it into taps and swipes. */
+    external fun touch(down: Boolean, x: Int, y: Int)
+    /** [volume 0-3, music wanted (0 none, 1 home, 2 game, 3 battle), sound ids since the last call...]. */
+    external fun audio(): IntArray
     external fun save()
     /** Whether the phone has a step counter the app may read (shows walking in the game). */
     external fun setStepsAvailable(on: Boolean)

@@ -30,6 +30,7 @@
 #include "history.h"
 #include "sprstore.h"
 #include "touch.h"
+#include "touchgest.h"
 #include "ui.h"
 #include "web.h"
 
@@ -644,45 +645,9 @@ Input readInput(uint32_t now, bool& anyInput) {
   } else if (fabsf(gx) < TILT_OFF_G) {
     armed = true;
   }
-  // Touch: the finger's position while it's down; on release, a tap (short, stayed put) where it
-  // started or a swipe the way it went; and turns while rubbing back and forth (cleaning, petting,
-  // the SHAKE game). A rub is neither a tap nor a swipe.
-  static bool tWas = false;
-  static int16_t sx = 0, sy = 0, lx = 0, ly = 0, ex = 0;
-  static int8_t sdir = 0;
-  static uint32_t t0 = 0;
-  static int turns = 0;
-  if (m.tDown) {
-    if (!tWas) { sx = lx = ex = m.tx; sy = ly = m.ty; t0 = now; sdir = 0; turns = 0; }
-    in.touching = true;
-    in.cx = m.tx;
-    in.cy = m.ty;
-    lx = m.tx;
-    ly = m.ty;
-    // ex is the far end of the current stroke; coming back 10 px from it is a turn
-    if (sdir == 0) {
-      if (abs(m.tx - ex) >= 10) { sdir = m.tx > ex ? 1 : -1; ex = m.tx; }
-    } else if ((sdir > 0 && m.tx > ex) || (sdir < 0 && m.tx < ex)) {
-      ex = m.tx;
-    } else if (abs(m.tx - ex) >= 10) {
-      sdir = -sdir;
-      ex = m.tx;
-      turns++;
-      in.scrubs++;
-    }
-  } else if (tWas) {
-    int dx = lx - sx, dy = ly - sy;
-    if (turns >= 2) {
-      // a rub: nothing on release
-    } else if (abs(dx) >= SWIPE_PX || abs(dy) >= SWIPE_PX) {
-      in.swipe = abs(dx) >= abs(dy) ? (dx < 0 ? 'L' : 'R') : (dy < 0 ? 'U' : 'D');
-    } else if (now - t0 < 600) {
-      in.tap = true;
-      in.tx = sx;
-      in.ty = sy;
-    }
-  }
-  tWas = m.tDown;
+  // Touch: taps, swipes and rubs (touchgest.h).
+  static TouchGestures gestures;
+  gestures.feed(m.tDown, m.tx, m.ty, now, SWIPE_PX, in);
   anyInput = down || m.tDown || in.tap || in.swipe || in.scrubs || in.press || in.dbl || in.clear || in.tiltL || in.tiltR || in.jolt > 0.6f;
   return in;
 }

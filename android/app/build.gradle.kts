@@ -13,8 +13,8 @@ android {
         applicationId = "dev.byteling.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20
-        versionName = "1.3.6"
+        versionCode = 21
+        versionName = "1.3.7"
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64") }
         externalNativeBuild { cmake { arguments += "-DANDROID_STL=c++_static" } }
     }
@@ -39,6 +39,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     buildFeatures { compose = true }
+    // The game's sounds: the same clips the AMOLED-1.8 plays, stored uncompressed so SoundPool
+    // and MediaPlayer can open them straight from the APK.
+    sourceSets["main"].assets.srcDir("../../sounds/src")
+    androidResources { noCompress += "wav" }
 }
 
 kotlin {

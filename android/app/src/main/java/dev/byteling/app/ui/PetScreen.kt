@@ -104,6 +104,11 @@ fun PetScreen(vm: AppViewModel) {
         onDispose { sm.unregisterListener(l) }
     }
 
+    DisposableEffect(Unit) {
+        SoundPlayer.init(ctx)
+        onDispose { SoundPlayer.stopMusic() }
+    }
+
     // The frame loop: ~30 fps, like the board.
     LaunchedEffect(Unit) {
         var last = 0L
@@ -114,9 +119,12 @@ fun PetScreen(vm: AppViewModel) {
             last = ms
             val held = c.holdStart
             val hold = if (held > 0) ((ms - held) / 3000f).coerceIn(0f, 1f) else 0f
+            Core.touch(c.touchDown || c.touchLatched, c.touchX, c.touchY)
+            c.touchLatched = false
             Core.frame(bitmap, c.press, c.dbl, c.clear, hold, c.tiltL, c.tiltR, c.jolt, ms, Core.nowSec(), Core.tzOffset())
             c.press = false; c.dbl = false; c.clear = false; c.tiltL = false; c.tiltR = false; c.jolt = 0f
             Core.pollEvents()?.let { vm.handleEvents(it.trim()) }
+            SoundPlayer.update(Core.audio())
             tick.intValue++
         }
     }
@@ -144,14 +152,42 @@ fun PetContent(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Spacer(Modifier.height(16.dp))
-        // the "device": the emulated 320x172 screen in a bezel
+        // the "device": the emulated screen (320x263, the AMOLED-1.8's layout) in a bezel. It takes
+        // the width, or on a short or square screen (a handheld) as much height as the rest leaves.
         Box(
-            Modifier.fillMaxWidth()
+            Modifier.weight(1f, fill = false)
                 .background(Pal.bar, RoundedCornerShape(22.dp))
                 .border(2.dp, Pal.edge, RoundedCornerShape(22.dp))
                 .padding(14.dp)
         ) {
-            Canvas(Modifier.fillMaxWidth().aspectRatio(Core.W / Core.H.toFloat()).clip(RoundedCornerShape(6.dp))) {
+            // The screen takes touches like the AMOLED-1.8's: tap, swipe, rub. Positions go to the
+            // game in frame pixels.
+            Canvas(
+                Modifier.aspectRatio(Core.W / Core.H.toFloat()).clip(RoundedCornerShape(6.dp))
+                    .pointerInput(Unit) {
+                        val c = PetInput
+                        fun at(x: Float, y: Float) {
+                            c.touchX = (x * Core.W / size.width).toInt()
+                            c.touchY = (y * Core.H / size.height).toInt()
+                        }
+                        awaitEachGesture {
+                            val down = awaitFirstDown()
+                            at(down.position.x, down.position.y)
+                            c.touchDown = true
+                            c.touchLatched = true
+                            try {
+                                do {
+                                    val e = awaitPointerEvent()
+                                    val p = e.changes.firstOrNull { it.id == down.id } ?: break
+                                    at(p.position.x, p.position.y)
+                                    p.consume()
+                                } while (p.pressed)
+                            } finally {
+                                c.touchDown = false   // lifted, or the gesture was cancelled
+                            }
+                        }
+                    }
+            ) {
                 tick  // redraw every frame
                 drawImage(image, srcOffset = IntOffset.Zero, srcSize = IntSize(Core.W, Core.H),
                     dstSize = IntSize(size.width.toInt(), size.height.toInt()), filterQuality = FilterQuality.None)
@@ -178,6 +214,7 @@ fun PetContent(
         Text(
             buildString {
                 append("◀ ▶ move · ● select · BACK back\n")
+                append("Tap, swipe or rub the screen too\n")
                 append("Hold ● 1 s on the grave: new egg")
                 if (shake) append("\nShake the phone to clean")
                 if (tilt) append("\nTilt the phone to move")

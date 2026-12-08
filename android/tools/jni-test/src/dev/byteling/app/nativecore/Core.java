@@ -2,6 +2,9 @@ package dev.byteling.app.nativecore;
 public class Core {
   public static native void init(String dir, long now, int tz);
   public static native int frame(Object bitmap, boolean press, boolean dbl, boolean clear, float hold, boolean tiltL, boolean tiltR, float jolt, long ms, long now, int tz);
+  public static native int height();
+  public static native void touch(boolean down, int x, int y);
+  public static native int[] audio();
   public static native void save();
   public static native void setStepsAvailable(boolean on);
   public static native int addSteps(long steps, long now);

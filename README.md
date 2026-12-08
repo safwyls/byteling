@@ -254,10 +254,13 @@ The web page and the webhook use the same commands and JSON.
 The APK (source in `android/`) is a Byteling on your phone and a hub for the board.
 
 - **Pet:** the board's own game code, compiled into the app with the NDK, so the rules, screens, sprites and
-  evolutions are identical. The emulated 320×172 screen is driven by ◀ ▶ (the board's tilt), ● (BOOT press;
-  hold 1 s on the grave for a new egg) and BACK (double press). Optionally, tilt the phone to move and shake
-  it to clean or for the SHAKE training. Weather and the clock come from the phone. While the app is closed,
-  a background check every 15 minutes keeps the pet living and notifies you when it calls.
+  evolutions are identical. It uses the AMOLED-1.8's layout: a 320×263 screen with a taller scene and the
+  60-px creatures, and the same touch controls (tap the bar icons and the pet, swipe, rub to clean). ◀ ▶
+  (the board's tilt), ● (BOOT press; hold 1 s on the grave for a new egg) and BACK (double press) work too.
+  Optionally, tilt the phone to move and shake it to clean or for the SHAKE training. It plays the
+  AMOLED-1.8's sounds and music (`sounds/src`, packed into the APK); volume and music are in the game's
+  Settings. Weather and the clock come from the phone. While the app is closed, a background check every
+  15 minutes keeps the pet living and notifies you when it calls.
 - **Board:** connect over Bluetooth for the board pet's live stats, care buttons, all settings, WiFi setup
   (no setup network needed), clock/weather sync and its history.
 - **Phone ⇄ board:** battle the board (the fight plays on both screens with the same result), send gifts,

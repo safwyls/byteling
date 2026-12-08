@@ -24,6 +24,24 @@ public class T {
     // the game asks for a duel through the event queue: open LINK with a peer, pick it, BATTLE
     Core.setPeers("1 6 3 2 120 -1 BOARDPET\n123456 7 2 1 90 3 PHONEPAL\nbad line", true);
     for (int i = 0; i < 200; i++) fr(false, false, false, false, now + 11 * 60);   // let the hatch animation finish
+    // the tall touch layout: a tap on the top bar's first slot opens FEED, with a sound
+    check(Core.height() == 263, "frame is 320x263 (the AMOLED-1.8 layout): " + Core.height());
+    Core.audio();
+    Core.touch(true, 20, 6); fr(false, false, false, false, now + 660);
+    Core.touch(false, 20, 6); int tf = fr(false, false, false, false, now + 660);
+    int[] au = Core.audio();
+    check((tf & 2) != 0, "a tap on FEED opens the menu");
+    check(au.length > 2 && au[0] == 1, "the tap made a sound at the default volume: " + java.util.Arrays.toString(au));
+    Core.command("set music 1");
+    fr(false, false, false, false, now + 660);
+    au = Core.audio();
+    check(au[1] != 0, "music on: the core asks for a track: " + au[1]);
+    Core.command("set music 0");
+    fr(false, false, false, false, now + 660);
+    check(Core.audio()[1] == 0, "music off: no track");
+    for (int i = 0; i < 4; i++) fr(false, true, false, false, now + 660);
+    for (int i = 0; i < 100; i++) fr(false, false, false, false, now + 660);
+    Core.audio();
     fr(false, true, false, false, now + 660); fr(true, false, false, false, now + 660);  // show cursor (slot 0)
     for (int i = 0; i < 4; i++) fr(false, false, false, true, now + 660);              // to LINK (slot 4)
     fr(true, false, false, false, now + 660);
@@ -66,7 +84,7 @@ public class T {
     check(!Core.giftOut(1, 2), "a second gift within 20 minutes is refused");
     check(Core.speciesSheet(6).equals("hexmoth"), "species sheet lookup");
     int[] px = Core.sheetFrame("hexmoth", 0);
-    check(px != null && px[0] == 48 && px[1] == 48 && px.length == 2 + 48 * 48, "sprite frame for the hub (48x48 ARGB)");
+    check(px != null && px[0] == 60 && px[1] == 60 && px.length == 2 + 60 * 60, "sprite frame for the hub (60x60 ARGB, the HD set)");
     int[] bi = Core.builtinInfo("bg_night");
     check(bi != null && bi[0] == 160 && bi[1] == 58 && bi[2] == 1, "scene sheet is 160x58, one frame");
     int[] info = Core.builtinInfo("items");
