@@ -2,8 +2,8 @@
 # same source strips. Fills are matched to the 48 px sheets so each creature keeps its size on
 # screen; --flip all where the 48 px sheet was mirrored to face left.
 egg        --fill 0.55 --ref 0,1
-mote       --fill 0.55
-nebbit     --fill 0.62 --lines 0.2
+mote       --fill 0.55 --keep f0c24a
+nebbit     --fill 0.62 --keep f0c24a
 prismite   --fill 0.717 --flip all
 glytch     --fill 0.72 --rim 8a5ad8
 nebulisk
