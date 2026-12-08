@@ -21,3 +21,4 @@ hush       --fill 0.55
 lumiveil   --fill 0.62
 kindlet    --fill 0.68
 gravlet    --fill 0.62
+smoglet    --fill 0.62
