@@ -26,3 +26,4 @@ wickit     --fill 0.55
 mote       --fill 0.55 --keep f0c24a   (redrawn as a gem, recoloured to cerulean; --keep keeps the gold sparkles gold)
 prismite   --fill 0.717 --flip all   (src recoloured from mint to sapphire, Dec 2026)
 spinnet    --fill 0.62
+chrysalix  --fill 0.72
