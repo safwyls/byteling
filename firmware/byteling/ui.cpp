@@ -508,6 +508,8 @@ void go(Scr s) {
   t0 = now;
 }
 
+const char* sleepWords() { return P->asleep == 2 ? "IT'S NAPPING" : "IT'S ASLEEP"; }
+
 void message(const char* a, const char* b = "", uint32_t ms = 1500, Scr back = S_HOME) {
   strncpy(msg1, a, sizeof msg1 - 1);
   msg1[sizeof msg1 - 1] = 0;
@@ -531,7 +533,7 @@ void openMenu(MenuId id, const char* title);
 
 void refusal(ActResult r) {
   switch (r) {
-    case ACT_ASLEEP: message("ZZZ...", "IT'S ASLEEP"); break;
+    case ACT_ASLEEP: message("ZZZ...", sleepWords()); break;
     case ACT_NOT_NEEDED: message("NOT NEEDED"); break;
     case ACT_DEAD: break;
     case ACT_NO_ENERGY: message("TOO TIRED", "LET IT SLEEP"); break;
@@ -787,7 +789,7 @@ void cpuBattle() {
   if (!petCanBattle(*P)) {
     if (petSpecies(*P).stage < ST_CHILD) message("TOO YOUNG", "TO BATTLE");
     else if (P->sick || P->injured) message("IT NEEDS", "MEDICINE FIRST");
-    else if (P->asleep) message("ZZZ...", "IT'S ASLEEP");
+    else if (P->asleep) message("ZZZ...", sleepWords());
     else if (stepsActive() && P->stepEnergy < petStepCap(*P)) message("NO ENERGY", "WALK, SLEEP, PROTEIN");
     else message("NO ENERGY", "SLEEP OR PROTEIN");
     return;
@@ -804,7 +806,7 @@ void menuSelect() {
       break;
     case M_TRAIN: {
       if (!P->alive || petSpecies(*P).stage < ST_BABY2) { message("TOO YOUNG", "TO TRAIN"); break; }
-      if (P->asleep) { message("ZZZ...", "IT'S ASLEEP"); break; }
+      if (P->asleep) { message("ZZZ...", sleepWords()); break; }
       if (i == 0) startCharge();
       else { shakes = 0; go(S_SHAKE); }
       break;
@@ -1013,6 +1015,12 @@ void drawStatus() {
       text(x, y + 40, b, C_TEXT);
       snprintf(b, sizeof b, "GENERATION %d", P->generation);
       text(x, y + 60, b, C_DIM);
+      // when it sleeps: its own hours, or restless for the glitch line
+      if (P->asleep == 2) snprintf(b, sizeof b, "NAPPING");
+      else if (s.restless) snprintf(b, sizeof b, "RESTLESS");
+      else if (s.bedHour == s.wakeHour) snprintf(b, sizeof b, "NO BEDTIME");
+      else snprintf(b, sizeof b, "SLEEPS %02d-%02d", s.bedHour, s.wakeHour);
+      text(x, y + 80, b, C_DIM);
       // The pet fills the right of the card: its drawn pixels (not the whole frame, which has
       // empty margins), scaled up by the largest whole step that fits.
       const Sheet& sh = sheetGet(s.sheet);

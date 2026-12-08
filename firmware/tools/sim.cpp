@@ -247,6 +247,82 @@ int main(int argc, char** argv) {
   int before = s2.mistakes;
   petTick(s2, evening + 61 * 60, world.tz, m);
   CHECK(s2.mistakes == before + 1, "lights left on an hour = 1 mistake (%d -> %d)", before, s2.mistakes);
+  // sleep schedules: each line keeps its own hours; the glitch line is restless
+  {
+    // every form that sleeps on a schedule has hours of its own
+    bool unique = true;
+    for (int a = 0; a < SP_COUNT; a++)
+      for (int b2 = a + 1; b2 < SP_COUNT; b2++) {
+        const Species &x = SPECIES[a], &y = SPECIES[b2];
+        if (x.restless || y.restless || x.bedHour == x.wakeHour || y.bedHour == y.wakeHour) continue;
+        if (x.bedHour == y.bedHour && x.wakeHour == y.wakeHour) unique = false;
+      }
+    CHECK(unique, "every scheduled form has its own bed and wake hours");
+    Pet z = pet;
+    auto sleeps = [&](int sp, int hh, int mm) { z.species = (uint8_t)sp; return petSleepAt(z, hh * 60 + mm, 20000); };
+    CHECK(sleeps(SP_KINDLET, 19, 30) == SS_SLEEP && sleeps(SP_SPINNET, 20, 30) == SS_AWAKE, "meteor to bed before moth");
+    CHECK(sleeps(SP_BOLIDAX, 5, 30) == SS_AWAKE && sleeps(SP_HEXMOTH, 9, 30) == SS_SLEEP, "meteor up early, moth late");
+    CHECK(sleeps(SP_HEXMOTH, 23, 30) == SS_AWAKE && sleeps(SP_HEXMOTH, 0, 30) == SS_SLEEP, "hexmoth up until midnight");
+    CHECK(sleeps(SP_NOCTARCH, 1, 30) == SS_AWAKE && sleeps(SP_NOCTARCH, 10, 30) == SS_SLEEP, "noctarch keeps the latest hours");
+    CHECK(sleeps(SP_MOTE, 3, 0) == SS_AWAKE, "a Baby I never sleeps");
+    // a restless Glytch over two weeks: naps by day, a wandering night, sometimes up in it
+    int naps = 0, upNights = 0, napsOutOfHours = 0, nightsAsleep = 0;
+    z.species = SP_GLYTCH_MOTH;
+    for (int d = 0; d < 14; d++) {
+      bool up = false, nap = false, slept = false;
+      for (int mm = 0; mm < 1440; mm++) {
+        SleepState st = petSleepAt(z, mm, 20000 + d);
+        if (st == SS_NAP) { nap = true; if (mm < 10 * 60 || mm >= 22 * 60) napsOutOfHours++; }
+        if (st == SS_UP_AT_NIGHT) up = true;
+        if (st == SS_SLEEP && mm == 4 * 60) slept = true;
+      }
+      naps += nap; upNights += up; nightsAsleep += slept || up;
+    }
+    CHECK(naps >= 10 && upNights >= 3 && upNights <= 11 && napsOutOfHours == 0 && nightsAsleep == 14,
+          "restless: naps on %d of 14 days, up at night on %d, asleep every night", naps, upNights);
+    Pet other = z;
+    other.born += 86400 * 3 + 777;
+    int differ = 0;
+    for (int mm = 0; mm < 1440; mm += 5) differ += petSleepAt(z, mm, 20000) != petSleepAt(other, mm, 20000);
+    CHECK(differ > 0, "two restless pets don't share a schedule");
+    // living through a restless day: naps don't call for the lights or start a new walking day, and a
+    // wakeful spell at night leaves the lights off
+    Pet r = pet;
+    r.species = SP_GLYTCH; r.alive = 1; r.asleep = 0; r.hunger = r.strength = 4; r.sick = r.injured = 0; r.poop = 0;
+    r.mistakes = 0; r.lightsOn = 1; r.stepEnergy = 1;
+    int64_t localNow = (int64_t)r.lastTick + world.tz;
+    int32_t today = (int32_t)((localNow - (((localNow / 60) % 1440) * 60)) / 86400);
+    uint32_t midnight = (uint32_t)((int64_t)today * 86400 - world.tz);
+    int napStart = -1;
+    for (int mm = 10 * 60; mm < 22 * 60 && napStart < 0; mm++)
+      if (petSleepAt(r, mm, today) == SS_NAP) napStart = mm;
+    CHECK(napStart >= 0, "a restless Glytch naps on its first day");
+    if (napStart >= 0) {
+      r.lastTick = midnight + (uint32_t)(napStart - 5) * 60;
+      Mods calm; calm.mortal = false;
+      petTick(r, r.lastTick + 10 * 60, world.tz, calm);
+      CHECK(r.asleep == 2 && !petCalling(r) && r.lightsOn, "napping with the lights on, not calling (asleep %d)", r.asleep);
+      int napEnd = napStart;
+      while (petSleepAt(r, napEnd, today) == SS_NAP) napEnd++;
+      petTick(r, midnight + (uint32_t)(napEnd + 2) * 60, world.tz, calm);
+      CHECK(r.asleep == 0 && r.mistakes == 0 && r.stepEnergy == 1, "woke from a nap: no mistake, same walking day");
+    }
+    int up = -1, upDay = today;
+    for (int d = 0; d < 7 && up < 0; d++)
+      for (int mm = 0; mm < 6 * 60 && up < 0; mm++)
+        if (petSleepAt(r, mm, today + d) == SS_UP_AT_NIGHT) { up = mm; upDay = today + d; }
+    CHECK(up >= 0, "up at night within a week");
+    if (up >= 0) {
+      uint32_t night = (uint32_t)((int64_t)upDay * 86400 - world.tz);
+      r.asleep = 1; r.lightsOn = 0; r.mistakes = 0; r.hunger = r.strength = 4;
+      r.lastTick = night + (uint32_t)(up - 30) * 60;
+      Mods calm; calm.mortal = false;
+      petTick(r, night + (uint32_t)(up + 2) * 60, world.tz, calm);
+      CHECK(r.asleep == 0 && !r.lightsOn, "up in the night with the lights still off");
+      petTick(r, night + (uint32_t)(up + 50) * 60, world.tz, calm);
+      CHECK(r.asleep == 1 && !r.lightsOn && r.mistakes == 0, "back to sleep in the dark, no mistake");
+    }
+  }
   // walking: 1000 steps per point, at most half the full energy a day, reset when it wakes
   {
     Pet w = pet;

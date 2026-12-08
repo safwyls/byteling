@@ -44,7 +44,7 @@ struct Pet {
   uint16_t hungerCall, strengthCall, lightsCall;   // minutes unanswered (NEVER = mistake already counted)
   uint16_t neglectMin;            // minutes with both hunger and strength empty
   uint16_t energyT;               // minutes of sleep until the next energy point
-  uint8_t asleep, lightsOn;
+  uint8_t asleep, lightsOn;       // asleep: 1 its night's sleep, 2 a nap (restless forms)
   uint8_t items[2];               // treats and pills held (energy treats: energyTreats; see petItems)
   uint32_t seed;
   Event log[EVENT_LOG];
@@ -97,6 +97,12 @@ uint32_t petTick(Pet& p, uint32_t now, int32_t tzOffset, const Mods& m);
 
 const Species& petSpecies(const Pet& p);
 bool petCalling(const Pet& p);               // hunger/strength empty or lights left on at bedtime
+
+// Whether a form is asleep at a local minute of the day (0-1439) on local day `day` (days since
+// 1970). Most keep their species' bed and wake hours; restless ones (the glitch line) wander.
+enum SleepState : uint8_t { SS_AWAKE, SS_SLEEP, SS_NAP, SS_UP_AT_NIGHT };
+SleepState petSleepAt(const Pet& p, int localMin, int32_t day);
+SleepState petRestlessAt(const Pet& p, const Species& s, int localMin, int32_t day);
 bool petCanBattle(const Pet& p);
 int petEffort(const Pet& p);                 // 0..4 hearts from training count
 int petPower(const Pet& p);

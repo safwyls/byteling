@@ -112,6 +112,43 @@ static bool inSleepWindow(const Species& s, int hour) {
   return hour >= s.bedHour && hour < s.wakeHour;
 }
 
+static uint32_t mix32(uint32_t x) {
+  x ^= x >> 16; x *= 0x7feb352du; x ^= x >> 15; x *= 0x846ca68bu; x ^= x >> 16;
+  return x;
+}
+
+// A restless form's day, worked out from when the pet was born and the date, so it's the same
+// every time it's asked and differs between pets. Its bedtime and wake-up each wander up to an
+// hour either way; about half the nights it's up for 20-45 minutes in the small hours; and it
+// takes up to three naps of 45-90 minutes by day. Naps never call for the lights, and being up
+// at night doesn't turn them back on, so going to bed with full hearts keeps it safe.
+SleepState petRestlessAt(const Pet& p, const Species& s, int m, int32_t day) {
+  uint32_t h = mix32((uint32_t)p.born ^ mix32((uint32_t)day * 0x9E3779B9u));
+  int bed = (s.bedHour * 60 + (int)(h % 5) * 30 - 60 + 1440) % 1440;
+  int wake = (s.wakeHour * 60 + (int)((h >> 3) % 5) * 30 - 60 + 1440) % 1440;
+  bool night = bed > wake ? (m >= bed || m < wake) : (m >= bed && m < wake);
+  if (night) {
+    if ((h >> 6) & 1) {   // up for a while, somewhere between 01:00 and 04:00
+      int up = 60 + (int)((h >> 7) % 180), len = 20 + (int)((h >> 15) % 26);
+      if (m >= up && m < up + len) return SS_UP_AT_NIGHT;
+    }
+    return SS_SLEEP;
+  }
+  for (int i = 0; i < 3; i++) {   // naps from about 10:00, 14:00 and 18:00, each skipped now and then
+    uint32_t n = mix32(h + (uint32_t)i * 0x632BE5ABu);
+    if (n % 4 == 0) continue;
+    int start = (10 + 4 * i) * 60 + (int)((n >> 2) % 120), len = 45 + (int)((n >> 9) % 46);
+    if (m >= start && m < start + len) return SS_NAP;
+  }
+  return SS_AWAKE;
+}
+
+SleepState petSleepAt(const Pet& p, int localMin, int32_t day) {
+  const Species& s = petSpecies(p);
+  if (s.restless) return petRestlessAt(p, s, localMin, day);
+  return inSleepWindow(s, localMin / 60) ? SS_SLEEP : SS_AWAKE;
+}
+
 // Count a call down: after `limit` unanswered minutes it becomes one care mistake.
 static void call(Pet& p, bool calling, uint16_t& minutes, uint16_t limit) {
   if (!calling) { minutes = 0; return; }
@@ -130,7 +167,7 @@ static void drain(uint16_t& t, uint8_t& hearts, uint16_t periodMin, float rate) 
   }
 }
 
-static void step(Pet& p, int localMin, const Mods& m) {
+static void step(Pet& p, int localMin, int32_t day, const Mods& m) {
   const Species& s = petSpecies(p);
   p.ageMin++;
   p.stageMin++;
@@ -139,14 +176,24 @@ static void step(Pet& p, int localMin, const Mods& m) {
     return;
   }
 
-  bool night = inSleepWindow(s, localMin / 60);
-  if (night && !p.asleep) { p.asleep = 1; p.lightsCall = 0; p.energyT = 0; }
-  if (!night && p.asleep) { p.asleep = 0; p.lightsOn = 1; p.lightsCall = 0; p.stepEnergy = 0; p.stepCount = 0; }
+  // asleep: 1 = its night's sleep, 2 = a nap (restless forms only)
+  SleepState ss = petSleepAt(p, localMin, day);
+  uint8_t want = ss == SS_SLEEP ? 1 : ss == SS_NAP ? 2 : 0;
+  if (want && !p.asleep) { p.asleep = want; p.lightsCall = 0; p.energyT = 0; }
+  else if (want && p.asleep != want) { p.asleep = want; p.lightsCall = 0; }   // a nap ran into bedtime
+  else if (!want && p.asleep) {
+    // Morning: the lights come on and the day's walking allowance starts over. The end of a nap
+    // or a wakeful spell in the night changes neither.
+    bool morning = p.asleep == 1 && ss == SS_AWAKE;
+    p.asleep = 0;
+    p.lightsCall = 0;
+    if (morning) { p.lightsOn = 1; p.stepEnergy = 0; p.stepCount = 0; }
+  }
   if (s.bedHour == s.wakeHour && localMin == 0) { p.stepEnergy = 0; p.stepCount = 0; }  // never sleeps: new day at midnight
 
   const Rules& R = petRules(m.difficulty);
   if (p.asleep) {
-    call(p, p.lightsOn, p.lightsCall, R.lightsMin);
+    if (p.asleep == 1) call(p, p.lightsOn, p.lightsCall, R.lightsMin);   // naps don't need the lights off
     if (++p.energyT >= 60) {
       p.energyT = 0;
       if (p.energy < maxEnergy(s.stage)) p.energy++;
@@ -196,14 +243,15 @@ uint32_t petTick(Pet& p, uint32_t now, int32_t tzOffset, const Mods& m) {
     p.lastTick += 60;
     int64_t local = (int64_t)p.lastTick + tzOffset;
     int lm = (int)(((local / 60) % 1440 + 1440) % 1440);
-    step(p, lm, m);
+    int32_t day = (int32_t)((local - (int64_t)lm * 60) / 86400);   // local days since 1970
+    step(p, lm, day, m);
   }
   return mins;
 }
 
 bool petCalling(const Pet& p) {
   if (!p.alive || p.species == SP_EGG) return false;
-  if (p.asleep) return p.lightsOn;
+  if (p.asleep) return p.asleep == 1 && p.lightsOn;   // a nap doesn't ask for the lights
   return p.hunger == 0 || p.strength == 0;
 }
 

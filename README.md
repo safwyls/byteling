@@ -159,7 +159,7 @@ a week is caught up when it wakes.
   (lights: 60) is a care mistake.
 - **Mess:** it poops. Eight piles make it sick. Shake the board or use clean.
 - **Sickness and injury:** medicine fixes both. Losing a battle can injure it.
-- **Sleep:** each species has a bedtime. Turn the lights off when it sleeps. Sleep restores energy.
+- **Sleep:** each species keeps its own hours (shown on the first status page): the meteor line is up early and early to bed, aurora rises at dawn, and gravity and moth keep later hours the more they grow. The glitch line (Smoglet, Glytch, Bitrot, Abyssmaw) is restless: its bedtime wanders, it naps by day and is sometimes up for a while at night. Turn the lights off when it sleeps (naps don't need it). Sleep, naps included, restores energy.
 - **Walking:** on boards with an IMU (S3 and C6) and phones with a step counter, every 1000 steps
   gives a point of energy, up to half its full energy a day (the allowance starts over when it wakes).
   Steps don't bank: none count while energy is full. The board counts in sleep too, through the IMU's

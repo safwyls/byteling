@@ -28,12 +28,13 @@ struct Species {
   uint16_t hungerMin;     // minutes per hunger heart lost (awake)
   uint16_t strengthMin;   // minutes per strength heart lost (awake)
   uint16_t poopMin;       // minutes between poops (awake)
-  uint8_t bedHour, wakeHour;  // local time; bed == wake means it never sleeps
+  uint8_t bedHour, wakeHour;  // local time; bed == wake means it never sleeps (restless: the middle of its range)
   uint16_t evolveMin;     // minutes in this form before it can evolve (0 = final form)
   uint8_t lifeDays;       // dies of old age at this total age (0 = no old age at this stage)
   uint8_t minWeight;
   bool floats;            // hovers (shadow drawn on the ground)
   uint16_t shotColor;     // RGB565 tint for its projectile
+  bool restless = false;  // the glitch line: bedtime and wake-up wander, naps by day, up for a while some nights
 };
 
 extern const Species SPECIES[SP_COUNT];
