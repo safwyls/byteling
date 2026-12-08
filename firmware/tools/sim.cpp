@@ -152,6 +152,7 @@ int main(int argc, char** argv) {
   world.tempC = 14;
   world.wifi = NET_ONLINE;
   strcpy(world.ip, "192.168.1.42");
+  strcpy(world.host, "byteling-1a2b");
   world.battPct = 72;
 
   // ---------- rules ----------
@@ -735,6 +736,16 @@ int main(int argc, char** argv) {
   world.battV = 3.98f;
   world.battCharging = true; home(); save("home_charging");
   slot(8); press(); run(2); save("settings"); tiltR(); tiltR(); press(); run(2); save("wifi_online"); home();
+  {  // each board names its own web page; a host with none (the app, the Miyoo) says how it's online instead
+    static char sb[3072];
+    apiState(sb, sizeof sb);
+    CHECK(strstr(sb, "\"host\":\"byteling-1a2b\"") != nullptr, "state carries the board's web name");
+    World keep = world;
+    world.host[0] = 0;
+    strcpy(world.ip, "VIA THE PHONE");
+    slot(8); press(); run(2); tiltR(); tiltR(); press(); run(2); save("wifi_phone"); home();
+    world = keep;
+  }
   world.battCharging = false;
   {  // the roster comes in pages that fit the smallest reply buffer (BLE's 3 KB)
     static char sb[3072];

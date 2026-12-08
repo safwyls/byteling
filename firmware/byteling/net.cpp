@@ -33,6 +33,7 @@ struct NetShared {
   char place[24] = "";
   char ip[16] = "";
   char apName[24] = "";
+  char host[16] = "";    // this board's own name on the network, "byteling-3f2a" (from its MAC)
   uint8_t apState = 0;
   char err[40] = "";     // why the last try to join failed
 };
@@ -312,6 +313,7 @@ void netTask(void*) {
   enum { IDLE, CONNECTING, ONLINE, FAILED } st = IDLE;
   uint32_t since = 0, nextWeather = 0, retryAt = 0;
   bool ntpStarted = false, located = false, mdns = false;
+  char inst[16] = "";   // the mDNS instance name in use
   for (;;) {
     uint32_t now = millis();
     if (reqStop) { vTaskDelay(1000); continue; }
@@ -387,7 +389,7 @@ void netTask(void*) {
         if (!haveCreds) { if (!gAp) setState(NET_OFF); setErr(""); break; }
         if ((int32_t)(now - retryAt) < 0) break;
         gReason = 0;
-        WiFi.setHostname("byteling");
+        WiFi.setHostname(gNet.host);
         WiFi.begin(gSettings.ssid, gSettings.pass);
         applyTxPower("joining");
         st = CONNECTING;
@@ -404,7 +406,12 @@ void netTask(void*) {
           xSemaphoreGive(gLock);
           Serial.printf("net: online at %s\n", gNet.ip);
           if (!ntpStarted) { configTime(0, 0, "pool.ntp.org", "time.google.com"); ntpStarted = true; }
-          if (!mdns) { mdns = MDNS.begin("byteling"); if (mdns) MDNS.addService("http", "tcp", 80); }
+          // Each board has its own name: with one shared name, every Byteling on the network fights
+          // over it, and the loser's new name (byteling-2) is shown nowhere.
+          if (!mdns) {
+            mdns = MDNS.begin(gNet.host);
+            if (mdns) { inst[0] = 0; MDNS.addService("http", "tcp", 80); }
+          }
           nextWeather = now;
           if (gAp) gApUntil = now + 60000;  // let the phone see it worked, then close the AP
         } else if (now - since > 20000) {
@@ -428,6 +435,11 @@ void netTask(void*) {
           gNet.wifi = gAp ? NET_SETUP_AP : NET_CONNECTING;
           xSemaphoreGive(gLock);
           break;
+        }
+        if (mdns) {   // the pet's nickname is what a browser listing the network's devices shows
+          char want[sizeof inst];
+          snprintf(want, sizeof want, "%s", gSettings.nick[0] ? gSettings.nick : gNet.host);
+          if (strcmp(want, inst)) { strcpy(inst, want); MDNS.setInstanceName(inst); }
         }
         if (!gNet.timeOk && time(nullptr) > 1700000000) {
           xSemaphoreTake(gLock, portMAX_DELAY);
@@ -470,6 +482,9 @@ void netBegin() {
   WiFi.persistent(false);
   WiFi.onEvent(onWifiEvent);
   WiFi.mode(WIFI_STA);
+  uint8_t mac[6];
+  WiFi.macAddress(mac);   // the same two bytes as the setup network's BYTELING-XXXX
+  snprintf(gNet.host, sizeof gNet.host, "byteling-%02x%02x", mac[4], mac[5]);
   WiFi.setSleep(true);  // modem sleep between beacons; needed anyway with BLE running
   applyTxPower("start");
   gRadioOn = true;
@@ -489,6 +504,7 @@ void netPoll(World& w) {
   strncpy(w.place, gNet.place, sizeof w.place);
   strncpy(w.ip, gNet.ip, sizeof w.ip);
   strncpy(w.apName, gNet.apName, sizeof w.apName);
+  strncpy(w.host, gNet.host, sizeof w.host);
   strncpy(w.netErr, gNet.err, sizeof w.netErr);
   w.apState = gNet.apState;
   xSemaphoreGive(gLock);

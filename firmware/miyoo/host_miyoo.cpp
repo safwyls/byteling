@@ -380,7 +380,7 @@ void initPet(const char* dir) {
   gWorld.tz = tzNow(t);
   gWorld.weatherCode = -1;
   gWorld.wifi = NET_ONLINE;         // nothing to set up here: the UI shouldn't offer Wi-Fi setup
-  strcpy(gWorld.ip, "MIYOO");
+  strcpy(gWorld.ip, "NONE ON MIYOO");  // what the WiFi screen says (gWorld.host stays empty: no web page)
   readBattery();
   readFile(gDir + "/hist.bin", &gHistory, sizeof gHistory);
   if (!readFile(gDir + "/pet.bin", &gPet, sizeof gPet) || !petValid(gPet)) {

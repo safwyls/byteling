@@ -30,7 +30,7 @@ dropped in Dec 2026; it's in git history before that.)
 ## Before shipping a change
 
     sh firmware/tools/run_card_test.sh      # SD card logic (host)
-    bash firmware/tools/run_sim.sh          # colour UI, 130 frames (SIM_FLAGS="-DGFX_H=263 -DSPRITES_HD=1": tall)
+    bash firmware/tools/run_sim.sh          # colour UI, 131 frames (SIM_FLAGS="-DGFX_H=263 -DSPRITES_HD=1": tall)
     sh firmware/tools/run_miyoo_test.sh     # Miyoo build under qemu-arm
     sh android/tools/jni-test/run.sh        # app's native core
 

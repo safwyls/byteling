@@ -1,4 +1,5 @@
-// The pet's web page and JSON API on port 80 (device only), at http://byteling.local/
+// The pet's web page and JSON API on port 80 (device only), at http://byteling-XXXX.local/ (the last
+// two bytes of its MAC, shown on Settings > WiFi)
 // (or the IP shown in Settings > WiFi). In setup-AP mode the same page is the captive portal.
 //
 //   GET  /                       the page

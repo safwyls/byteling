@@ -27,6 +27,14 @@ enum AnimKind { A_EAT, A_REFUSE, A_CLEAN, A_HEAL, A_HAPPY, A_SAD, A_GIFT, A_PET 
 
 Pet* P = nullptr;
 const World* Wd = nullptr;
+
+// "BYTELING-3F2A.LOCAL": this board's web page (the font has no lower case; the name doesn't care). No
+// "WEB:" in front: 24 characters don't fit the panel.
+void webName(char* b, size_t n) {
+  snprintf(b, n, "%s.LOCAL", Wd->host);
+  for (char* c = b; *c; c++) *c = (char)toupper((unsigned char)*c);
+}
+
 Scr scr = S_HOME, prevScr = S_HOME;
 uint32_t now = 0, t0 = 0;
 int cursor = -1;
@@ -936,9 +944,11 @@ void menuSelect() {
           char a[28], b[28];
           snprintf(a, sizeof a, "BYTELING %s", FW_VERSION);
           snprintf(b, sizeof b, "GEN %d  AGE %dD", P->generation, (int)petAgeDays(*P));
-          const char* L[] = {a, b, "WEB: BYTELING.LOCAL", "BLE: BYTELING", "SPRITES: WEB PAGE"};
+          char web[28];
+          webName(web, sizeof web);
+          const char* L[] = {a, b, web, "BLE: BYTELING", "SPRITES: WEB PAGE"};
           wifiInfo = false;
-          info(L, 5);
+          info(L, Wd->host[0] ? 5 : 2);   // the app and the Miyoo have no web page or BLE of their own
           return;
         }
       }
@@ -1441,11 +1451,16 @@ void wifiLines() {
     add("SETUP NETWORK");
     add("");
     add(touchUi ? "" : "PRESS: TRY AGAIN");
+  } else if (Wd->wifi == NET_ONLINE && !Wd->host[0]) {   // the app or the Miyoo: no web page to point at
+    add("WIFI");
+    add(Wd->ip);    // how this host is connected, in its own words
+    add(Wd->place);
   } else if (Wd->wifi == NET_ONLINE) {
     add("WIFI ONLINE");
     snprintf(b, sizeof b, "IP %s", Wd->ip);
     add(b);
-    add("WEB: BYTELING.LOCAL");
+    webName(b, sizeof b);
+    add(b);
     add(Wd->place);
     add("");
     add(touchUi ? "" : "PRESS: SETUP AGAIN");

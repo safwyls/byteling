@@ -125,7 +125,8 @@ void initLocked(const char* dir, int64_t real, int tz) {
   gWorld.tz = tz;
   gWorld.weatherCode = -1;
   gWorld.wifi = NET_ONLINE;  // the phone's own internet
-  strcpy(gWorld.ip, "PHONE");
+  // No web page here (gWorld.host stays empty), so instead of an address the WiFi screen shows this.
+  strcpy(gWorld.ip, "VIA THE PHONE");
   gWorld.battPct = -1;
   readFile(gDir + "/hist.bin", &gHistory, sizeof gHistory);
   if (!readFile(gDir + "/pet.bin", &gPet, sizeof gPet) || !petValid(gPet)) {

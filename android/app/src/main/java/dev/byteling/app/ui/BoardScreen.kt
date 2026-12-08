@@ -289,7 +289,8 @@ private fun BoardWifiCard(vm: AppViewModel, s: JSONObject) {
     Card("Board WiFi") {
         val state = s.optInt("wifi")
         Text(when (state) {
-            2 -> "Online at ${s.optString("ip")} · web page at byteling.local"
+            // older firmware has no "host": all its boards answered to byteling.local
+            2 -> "Online at ${s.optString("ip")} · web page at ${s.optString("host").ifEmpty { "byteling" }}.local"
             1 -> "Joining the network…"
             4 -> "Couldn't join the network."
             3 -> "Its setup hotspot is on."

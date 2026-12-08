@@ -139,7 +139,7 @@ What's different on this board:
   sleeps, and flashes when the app asks. Put a series resistor in (100-330 ohms for a blue LED);
   the pin's drive is kept at its weakest in case there isn't one. Remove `PIN_STATUS_LED` from
   `config.h` if you have no LED there. To check it: *Settings > Test LED* flashes it five times
-  (so does `curl -d 'led 5' http://byteling.local/api/cmd` over Wi-Fi).
+  (so does `curl -d 'led 5' http://byteling-XXXX.local/api/cmd` over Wi-Fi).
 
 Not checked on hardware yet: which way round the picture is (*Settings > Flip* turns it), the tilt
 direction, the V2 panel's 16-column offset (`AMO_V2_XGAP`), and whether touch lands where the picture
@@ -238,7 +238,11 @@ When it's online:
 - With *Weather FX* on, heat makes the pet hungrier, cold makes it weaker, and storms do both.
 
 ### Web page
-Open `http://byteling.local/`, or the IP shown in *Settings > WiFi*. The page has:
+Each board has its own address, `byteling-` and the last four hex digits of its MAC (the same as
+its `BYTELING-XXXX` setup network), so several Bytelings can share a network. *Settings > WiFi* shows it
+with the IP: open `http://byteling-3f2a.local/`, say, or the IP. An mDNS service browser
+(`avahi-browse -a`, or a Bonjour/zeroconf browser app) lists it under the pet's nickname. The phone app and the Miyoo serve no web page, so their
+WiFi screen just says how they're online. The page has:
 - Stats, plus remote feeding, cleaning, lights and medicine.
 - The event history.
 - All settings, including the webhook.

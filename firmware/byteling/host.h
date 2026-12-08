@@ -84,8 +84,9 @@ struct World {
   bool isDay;
   char place[24];
   uint8_t wifi;          // WifiState
-  char ip[16];
+  char ip[16];           // the board's IP; on hosts with no web page, how they're online ("VIA THE PHONE")
   char apName[24];
+  char host[16];         // the web page's name, "byteling-3f2a" -> byteling-3f2a.local ("" = no web page here)
   uint8_t apState;       // setup access point: 0 off, 1 starting, 2 up, 3 failed to start
   bool ble;              // phone app connected
   int battPct;           // -1 = no battery

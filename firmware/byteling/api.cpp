@@ -154,7 +154,7 @@ int apiState(char* buf, size_t n) {
   o.add(",\"weather\":{\"code\":%d,\"temp\":%.1f,\"tempf\":%u,\"day\":%d,\"place\":", w.weatherCode, w.tempC,
         gSettings.tempF, w.isDay ? 1 : 0);
   o.str(w.place);
-  o.add("},\"wifi\":%u,\"ip\":\"%s\",\"wifiErr\":", w.wifi, w.ip);
+  o.add("},\"wifi\":%u,\"ip\":\"%s\",\"host\":\"%s\",\"wifiErr\":", w.wifi, w.ip, w.host);
   o.str(w.netErr);
   o.add(",\"batt\":%d,\"charging\":%d,\"busy\":%d}", w.battPct, w.battCharging ? 1 : 0, uiBusy() ? 1 : 0);
   return (int)o.len;
