@@ -12,3 +12,4 @@ lumiveil   --fill 0.62
 kindlet    --fill 0.68   (0.62 would be no bigger than Cindle)
 gravlet    --fill 0.62
 smoglet    --fill 0.62
+halomir    --fill 0.72 --keep dbf78b   (keeps the thin halo bright; it averages into its outline otherwise)

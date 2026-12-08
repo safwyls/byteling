@@ -22,3 +22,4 @@ lumiveil   --fill 0.62
 kindlet    --fill 0.68
 gravlet    --fill 0.62
 smoglet    --fill 0.62
+halomir    --fill 0.72 --keep dbf78b
