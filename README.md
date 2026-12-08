@@ -1,13 +1,28 @@
 # Byteling
 
-A virtual pet for the Waveshare **ESP32-S3-LCD-1.47B**, in the spirit of the classic battle vpets,
-with full-colour pixel art and the ESP32's radios put to work: device-to-device battles over ESP-NOW,
-a web page on your network, a BLE protocol for a phone app, the real clock and your local weather.
+A virtual pet in the spirit of the classic battle vpets, with full-colour pixel art and the ESP32's
+radios put to work: device-to-device battles over ESP-NOW, a web page on your network, a BLE protocol
+for a phone app, the real clock and your local weather.
 
-All creatures are original designs: things from the void between stars, not animals.
+One game core runs on every target: the Waveshare **ESP32-S3-LCD-1.47B**, **ESP32-C6-Touch-LCD-1.47**
+and **ESP32-S3-Touch-AMOLED-1.8**, an **Android app** (phones and Android handhelds), and the **Miyoo
+Mini / Mini+**. Pets, settings and history are the same bytes everywhere, so a pet can move between them.
+
+All creatures are original designs: things from the void between stars, not animals. There are 32
+forms across seven stages, and Glytch and Bitrot each come in five more colourings, one per line.
 
 ![screens](docs/screens.png)
+
+*The 1.47B and C6 boards (320×172).*
+
+![tall screens](docs/screens_tall.png)
+
+*The AMOLED-1.8 and the Android app (320×263, with tile menus on touch and the 60 px art).*
+
 ![roster](docs/roster.png)
+
+*Every form, a stage per row: egg and Baby I, Baby II, Child, Adult, Perfect, Ultimate, then the
+tinted Glytch and Bitrot.*
 
 ## Flashing
 
@@ -61,7 +76,7 @@ board). Same chip and flash layout as the 1.47B, so it needs its own build:
 Build with `firmware/tools/build_amoled.sh` (it stages the sketch with a `board_variant.h` that
 selects this board). In the Arduino IDE: the 1.47B's settings, plus a `board_variant.h` next to
 `byteling.ino` containing `#define BOARD_AMOLED18 1` and `#define GFX_H 263`. To see its layout on
-the desktop: `SIM_FLAGS=-DGFX_H=263 bash firmware/tools/run_sim.sh`.
+the desktop: `SIM_FLAGS="-DGFX_H=263 -DSPRITES_HD=1" bash firmware/tools/run_sim.sh`.
 
 What's different on this board:
 
@@ -232,6 +247,8 @@ Open `http://byteling.local/`, or the IP shown in *Settings > WiFi*. The page ha
 It has no password, so anyone on your network can feed your pet. The WiFi password is never sent back
 to the page.
 
+![web page: pet](docs/web_pet.png) ![web page: sprites](docs/web_sprites.png)
+
 ### Webhook
 Set a URL and the board POSTs its state JSON there every 15 minutes and whenever something happens:
 evolution, a care mistake, sickness, battles, death. A Home Assistant webhook trigger works as-is.
@@ -314,8 +331,9 @@ build under qemu with a file for a screen and scripted buttons.
 
 ## Your own sprites
 
-Every piece of art can be replaced without rebuilding the firmware: all 14 creatures, the icon bar,
-the items and the four scenes.
+Every piece of art can be replaced without rebuilding the firmware: all 32 creatures and the ten
+tinted Glytch and Bitrot sheets (each its own sheet, so one colouring can be redrawn alone), the icon
+bar, the items and the four scenes.
 
 1. On the web page's **Sprites** tab, press **PNG** on any sheet to download it as a template.
 2. Draw over it. Keep the frames side by side and square: frame size = image height, frame count =
@@ -369,9 +387,14 @@ Set Sleep to *never* for a desk pet on USB.
 AddressSanitizer. It then:
 - Runs the rule tests: hatching, care mistakes, sleep and lights, sickness, every evolution branch,
   deterministic battles, catch-up limits, sprite validation, the command API.
-- Renders a scripted play session to PNGs, which is where the screenshots above come from.
+- Renders a scripted play session to PNGs, which is where the screenshots above come from. With
+  `SIM_FLAGS="-DGFX_H=263 -DSPRITES_HD=1"` it renders the tall layout and the 60 px art instead.
 
 Pass a folder of `.spr` files as a second argument to test custom sprites.
+
+`python3 tools/make_doc_images.py` remakes every picture in `docs/` from the current code and art:
+the screen grids and the roster from both simulator runs, and the web page screenshots from the real
+page (`web_page.h`) in headless Chromium, fed the simulator's JSON and the built-in sheets.
 
 ## Not yet verified on hardware
 
