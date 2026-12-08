@@ -2,13 +2,14 @@ import java.util.Properties
 
 plugins {
     id("com.android.application")
-    id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
 android {
     namespace = "dev.byteling.app"
-    compileSdk = 36
+    compileSdk {   // 37.2: the current Compose libraries need the 37.1 APIs or later
+        version = release(37) { minorApiLevel = 2 }
+    }
     ndkVersion = "29.0.14206865"
 
     defaultConfig {
@@ -69,7 +70,7 @@ android {
     buildFeatures { compose = true }
     // The game's sounds: the same clips the AMOLED-1.8 plays, stored uncompressed so SoundPool
     // and MediaPlayer can open them straight from the APK.
-    sourceSets["main"].assets.srcDir("../../sounds/src")
+    sourceSets["main"].assets.directories.add("../../sounds/src")
     androidResources { noCompress += "wav" }
 }
 
@@ -80,17 +81,17 @@ kotlin {
 }
 
 dependencies {
-    val bom = platform("androidx.compose:compose-bom:2026.06.01")
+    val bom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(bom)
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-core")
     implementation("androidx.activity:activity-compose:1.13.0")
-    implementation("androidx.core:core-ktx:1.18.0")
-    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
-    implementation("androidx.work:work-runtime-ktx:2.11.2")
+    implementation("androidx.core:core-ktx:1.19.1")
+    implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.1")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
     testImplementation("junit:junit:4.13.2")
 }
