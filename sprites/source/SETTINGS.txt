@@ -5,9 +5,7 @@ nebbit     --fill 0.62 --keep f0c24a   (redrawn as a crystal sprout, Dec 2026; -
 egg        --fill 0.55 --ref 0,1
 hexmoth    --fill 0.84 --keep de6ca9
 oculord    --fill 0.84
-glint      --fill 0.55
-cindle     --fill 0.62   (the flame adds height; 0.62 matches Glint's body)
-hush       --fill 0.55   (src recoloured to slate indigo)
+grit       --fill 0.55   (shared Baby I of meteor and gravity; replaces Cindle and Hush)
 lumiveil   --fill 0.62
 kindlet    --fill 0.68   (0.62 would be no bigger than Cindle)
 gravlet    --fill 0.62
@@ -17,7 +15,6 @@ comette    --fill 0.72 --ref 0,1,3,4,5,6   (width-limited by the tail; the attac
 ringlet    --fill 0.72
 borealyx   --fill 0.84
 bolidax    --fill 0.84
-slagmor    --fill 0.84 --ref 0,1,2,4,5,6   (low and wide; attack and refuse may touch the frame edges)
 novarex    --fill 0.92
 singulon   --fill 0.97   (an Ultimate now; src recoloured from violet to the gravity line's indigo; the orange ring untouched)
 pulsyx     --fill 0.92 --ref 0,1,3,4,5,6,7   (the beams take height: an adult at 0.92 so the sphere isn't tiny; happy's long beams may touch the top)
