@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -26,12 +28,38 @@ android {
         }
     }
 
+    // The release key never goes in git. It comes from the environment (GitHub Actions decodes it from
+    // repository secrets; see .github/workflows/android.yml) or a gitignored android/keystore.properties
+    // with the same four names. Without it a release build stops, rather than quietly signing with
+    // whatever key the machine has: an APK signed with another key won't install over Byteling.
+    val keyProps = Properties().apply {
+        val f = rootProject.file("keystore.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
+    fun key(name: String): String? = System.getenv(name) ?: keyProps.getProperty(name)
+    val keystore = key("BYTELING_KEYSTORE")
+    if (keystore == null) {
+        tasks.configureEach {
+            if (name == "packageRelease") doFirst {
+                throw GradleException("No release key: set BYTELING_KEYSTORE, BYTELING_KEYSTORE_PASSWORD, " +
+                    "BYTELING_KEY_ALIAS and BYTELING_KEY_PASSWORD (or put them in android/keystore.properties)")
+            }
+        }
+    }
+    signingConfigs {
+        if (keystore != null) create("release") {
+            storeFile = file(keystore)
+            storePassword = key("BYTELING_KEYSTORE_PASSWORD")
+            keyAlias = key("BYTELING_KEY_ALIAS")
+            keyPassword = key("BYTELING_KEY_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            // Signed with the debug key so the APK installs directly; use your own key for the Play Store.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.findByName("release")
         }
     }
     compileOptions {

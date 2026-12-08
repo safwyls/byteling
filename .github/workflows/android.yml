@@ -1,0 +1,80 @@
+# Builds the signed release APK. Runs by hand (Actions tab -> Android release -> Run workflow) or on a
+# version tag (git tag v1.4.0 && git push github v1.4.0), which also attaches the APK to that release.
+#
+# Repository secrets (Settings -> Secrets and variables -> Actions):
+#   BYTELING_KEYSTORE_B64       the keystore file, base64
+#   BYTELING_KEYSTORE_PASSWORD
+#   BYTELING_KEY_ALIAS
+#   BYTELING_KEY_PASSWORD
+# The key has to stay the same for every release: an APK signed with another one won't install over
+# Byteling, and the only way past that is uninstalling, which loses the pet.
+name: Android release
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: android-actions/setup-android@v3
+
+      - name: NDK and CMake
+        run: sdkmanager --install "ndk;29.0.14206865" "cmake;3.31.6" > /dev/null
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Native core test
+        run: sh android/tools/jni-test/run.sh
+
+      - name: Release key
+        env:
+          KEYSTORE_B64: ${{ secrets.BYTELING_KEYSTORE_B64 }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "::error::BYTELING_KEYSTORE_B64 secret is not set"; exit 1; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/byteling.keystore"
+          echo "BYTELING_KEYSTORE=$RUNNER_TEMP/byteling.keystore" >> "$GITHUB_ENV"
+
+      - name: Build
+        working-directory: android
+        env:
+          BYTELING_KEYSTORE_PASSWORD: ${{ secrets.BYTELING_KEYSTORE_PASSWORD }}
+          BYTELING_KEY_ALIAS: ${{ secrets.BYTELING_KEY_ALIAS }}
+          BYTELING_KEY_PASSWORD: ${{ secrets.BYTELING_KEY_PASSWORD }}
+        run: ./gradlew --no-daemon assembleRelease
+
+      - name: Name the APK
+        run: |
+          V=$(grep -oP 'versionName = "\K[^"]+' android/app/build.gradle.kts)
+          cp android/app/build/outputs/apk/release/app-release.apk "byteling-$V.apk"
+          echo "APK=byteling-$V.apk" >> "$GITHUB_ENV"
+          "$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner" verify --print-certs "byteling-$V.apk" | grep SHA-256 || true
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.APK }}
+          path: ${{ env.APK }}
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes ""
+          gh release upload "$GITHUB_REF_NAME" "$APK" --clobber
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/byteling.keystore"

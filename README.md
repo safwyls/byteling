@@ -284,6 +284,14 @@ Build: `cd android && ./gradlew assembleRelease` (needs the Android SDK with NDK
 compiles `firmware/byteling/*.cpp` directly). `android/tools/jni-test/run.sh` tests the app's native host
 through real JNI on a desktop.
 
+Signing: release builds need the release key, which is never in the repo. GitHub Actions builds the signed
+APK (`.github/workflows/android.yml`, run by hand or by pushing a `v*` tag, which attaches the APK to that
+release) from four repository secrets: `BYTELING_KEYSTORE_B64` (the keystore, base64), `BYTELING_KEYSTORE_PASSWORD`,
+`BYTELING_KEY_ALIAS` and `BYTELING_KEY_PASSWORD`. To build signed locally, set `BYTELING_KEYSTORE` (the
+keystore's path) and the other three as environment variables or in a gitignored `android/keystore.properties`.
+Without them the release build stops instead of signing with some other key, because an APK signed with a
+different key won't install over the existing app.
+
 The phone commands the board understands (`petget`, `petput`, `petcommit`, `duel`, `gift`) are listed in
 `firmware/byteling/api.h`.
 

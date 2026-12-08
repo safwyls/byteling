@@ -18,3 +18,8 @@ release/*.bin
 release/*.apk
 release/*.uf2
 release/*.zip
+
+# the release signing key: GitHub Actions secrets, never the repo
+android/keystore.properties
+*.keystore
+*.jks
