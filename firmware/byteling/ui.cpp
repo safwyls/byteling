@@ -98,6 +98,7 @@ Scr histReturn = S_MENU;
 
 // touch
 bool touchUi = false;      // the board has a touch screen
+bool keyNav = false;       // on a touch screen, the last input was a button or tilt (so show the selection)
 struct Touch {
   bool down;               // a finger is down
   int16_t x0, y0;          // where it went down
@@ -285,7 +286,7 @@ void drawMenuTiles() {
   for (int i = 0; i < menuCount; i++) {
     int tx, tw;
     tileRect(i, tx, tw);
-    bool sel = !touchUi && i == menuSel;
+    bool sel = (!touchUi || keyNav) && i == menuSel;   // touch: only once buttons are moving it
     bool held = touchUi && tc.down && !tc.moved && tileAt(tc.cx, tc.cy) == i;
     rectBlend(tx, ty, tw, TILE_H, sel || held ? C_ACC : C_PANEL, held ? 130 : sel ? 60 : 160);
     frame(tx, ty, tw, TILE_H, sel || held ? C_ACC : blend(C_PANEL, C_EDGE, 110));
@@ -353,7 +354,7 @@ void drawTouchBars() {
   const char* title = "";
   const char* hint = "";
   switch (scr) {
-    case S_MENU: title = menuTitle; hint = menuTiles() ? "TAP ONE TO PICK" : "DRAG TO SCROLL - TAP THE MIDDLE TO PICK"; break;
+    case S_MENU: title = menuTitle; hint = menuTiles() ? (keyNav ? "PRESS TO PICK" : "TAP ONE TO PICK") : "DRAG TO SCROLL - TAP THE MIDDLE TO PICK"; break;
     case S_STATUS: title = STATUS_NAMES[statusPage]; hint = "SWIPE OR TAP FOR THE NEXT PAGE"; break;
     case S_INFO:
       title = wifiInfo ? "WIFI" : "ABOUT";
@@ -1914,6 +1915,8 @@ void uiFrame(const Input& inRaw, const World& w) {
   now = inRaw.ms;
   if (!P) return;
   Input in = inRaw;
+  if (inRaw.touching || inRaw.tap || inRaw.swipe) keyNav = false;
+  else if (inRaw.press || inRaw.dbl || inRaw.tiltL || inRaw.tiltR) keyNav = true;
   bool handled = touchUi && touchInput(in);
 
   if (gPetEvolvedFrom >= 0 && scr != S_BATTLE) {

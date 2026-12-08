@@ -923,6 +923,8 @@ int main(int argc, char** argv) {
     tap(96, 12);                     // FEED
     if (UI_TALL) {
       save("touch_feed_tiles");
+      tiltR(); run(2);                 // buttons on a touch board: the picked tile shows
+      save("touch_feed_tiles_keys");
       tap(tileX(0, pet.items[ITEM_TREAT] ? 3 : 2), TILE_Y);   // the MEAT tile picks it at once
       run(120);
       CHECK(pet.hunger == 1, "tapping the meat tile feeds it (hunger %d)", pet.hunger);
