@@ -8,8 +8,8 @@ One game core runs on every target: the Waveshare **ESP32-S3-LCD-1.47B**, **ESP3
 and **ESP32-S3-Touch-AMOLED-1.8**, an **Android app** (phones and Android handhelds), and the **Miyoo
 Mini / Mini+**. Pets, settings and history are the same bytes everywhere, so a pet can move between them.
 
-All creatures are original designs: things from the void between stars, not animals. There are 32
-forms across seven stages, and Glytch and Bitrot each come in five more colourings, one per line.
+All creatures are original designs: things from the void between stars, not animals. There are 26
+forms across seven stages, and Glytch and Bitrot each come in four more colourings, one per line.
 
 ![screens](docs/screens.png)
 
@@ -23,6 +23,11 @@ forms across seven stages, and Glytch and Bitrot each come in five more colourin
 
 *Every form, a stage per row: egg and Baby I, Baby II, Child, Adult, Perfect, Ultimate, then the
 tinted Glytch and Bitrot.*
+
+The moth line and the insect forms (Wickit, Spinnet, Chrysalix, Hexmoth, Voidmantis, Noctarch and the
+moth Glytch and Bitrot) are retired for now: they don't fit the rest of the roster and may come back
+with an egg of their own. Their art stays in the firmware, and a pet that's already one keeps growing
+by the old rules, but no new pet can become one.
 
 ## Flashing
 
@@ -174,7 +179,7 @@ a week is caught up when it wakes.
   (lights: 60) is a care mistake.
 - **Mess:** it poops. Eight piles make it sick. Shake the board or use clean.
 - **Sickness and injury:** medicine fixes both. Losing a battle can injure it.
-- **Sleep:** each species keeps its own hours (shown on the first status page): the meteor line is up early and early to bed, aurora rises at dawn, and gravity and moth keep later hours the more they grow. The glitch line (Smoglet, Glytch, Bitrot, Abyssmaw) is restless: its bedtime wanders, it naps by day and is sometimes up for a while at night. Turn the lights off when it sleeps (naps don't need it). Sleep, naps included, restores energy.
+- **Sleep:** each species keeps its own hours (shown on the first status page): the meteor line is up early and early to bed, aurora rises at dawn, and gravity keeps later hours the more it grows. The glitch line (Smoglet, Glytch, Bitrot, Abyssmaw) is restless: its bedtime wanders, it naps by day and is sometimes up for a while at night. Turn the lights off when it sleeps (naps don't need it). Sleep, naps included, restores energy.
 - **Walking:** on boards with an IMU (S3 and C6) and phones with a step counter, every 1000 steps
   gives a point of energy, up to half its full energy a day (the allowance starts over when it wakes).
   Steps don't bank: none count while energy is full. The board counts in sleep too, through the IMU's
@@ -206,19 +211,19 @@ Old age is the same on every level. Changing the level applies from that moment 
 
 ### Evolution
 
-The egg hatches into one of three babies, and from there the lines fork and cross: no pet's
+The egg hatches into one of two babies, and you choose which: the lights decide. From there the lines fork and cross: no pet's
 ending is fixed when it hatches. Weight (shown on the status screen) steers several forks; a baby
 can only eat, so its weight is how generously it was fed, and later training (-2 g) and battles
 (-4 g) bring it down again.
 
 | Stage | Forms |
 |---|---|
-| Egg → Baby I | By day (05:00-20:00) **Grit**; at night **Wickit** with the lights on, **Mote** with them off |
-| Baby II (1 h) | Mote → **Nebbit** (50 g or more) or **Lumiveil**; Grit → **Gravlet** (50 g or more) or **Kindlet**; Wickit → **Spinnet**. 2+ care mistakes: **Smoglet** |
-| Child (1 day) | Each line's own: **Halomir**, **Prismite**, **Chrysalix**, **Comette**, **Ringlet**. 4+ mistakes (or Smoglet): **Glytch** |
-| Adult (1.5 days) | Well raised (12+ trainings, 3 or fewer mistakes, overfed under 8 times): **Borealyx**, **Nebulisk**, **Hexmoth**, **Bolidax** or **Pulsyx**, by line, weight or battles fought as a Child; Glytch → **Oculord**. Otherwise **Bitrot** |
-| Perfect (2 days, 15+ battles) | **Seraphex**, **Voidmantis**, **Novarex**, **Binaryx** or **Abyssmaw**, by line, win rate and (Bolidax) weight. Oculord with 70%+ won turns back to Voidmantis |
-| Ultimate (3 days, 20+ battles) | **Empyrean**, **Singulon**, **Noctarch**, or **Eclipsar** for a weaker record |
+| Egg → Baby I | Lights on: **Grit**. Lights off: **Mote**. Any hour |
+| Baby II (1 h) | Mote → **Nebbit** (50 g or more) or **Lumiveil**; Grit → **Gravlet** (50 g or more) or **Kindlet**. 2+ care mistakes: **Smoglet** |
+| Child (1 day) | Each line's own: **Halomir**, **Prismite**, **Comette**, **Ringlet**. 4+ mistakes (or Smoglet): **Glytch** |
+| Adult (1.5 days) | Well raised (12+ trainings, 3 or fewer mistakes, overfed under 8 times): **Borealyx**, **Nebulisk**, **Bolidax** or **Pulsyx**, by line, weight or battles fought as a Child; Glytch → **Oculord**. Otherwise **Bitrot** |
+| Perfect (2 days, 15+ battles) | **Seraphex**, **Novarex**, **Binaryx** or **Abyssmaw**, by line, win rate and (Bolidax) weight. Oculord with 70%+ won turns back to Seraphex |
+| Ultimate (3 days, 20+ battles) | **Empyrean**, **Singulon**, or **Eclipsar** for a weaker record (Seraphex at 50-59% won) |
 
 Glytch and Bitrot take the colours of the line they fell from (same art, another palette). The exact
 rules are in `firmware/byteling/species.cpp` (`evolveTarget`, with the weights in `species.h`), along
@@ -335,8 +340,8 @@ build under qemu with a file for a screen and scripted buttons.
 
 ## Your own sprites
 
-Every piece of art can be replaced without rebuilding the firmware: all 32 creatures and the ten
-tinted Glytch and Bitrot sheets (each its own sheet, so one colouring can be redrawn alone), the icon
+Every piece of art can be replaced without rebuilding the firmware: all 32 creatures (retired
+ones included) and the ten tinted Glytch and Bitrot sheets (each its own sheet, so one colouring can be redrawn alone), the icon
 bar, the items and the four scenes.
 
 1. On the web page's **Sprites** tab, press **PNG** on any sheet to download it as a template.

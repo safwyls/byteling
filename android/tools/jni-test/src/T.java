@@ -17,8 +17,8 @@ public class T {
     check(Files.size(Paths.get(dir, "pet.bin")) == 280 && Files.exists(Paths.get(dir, "settings.bin")), "pet.bin (280 bytes) and settings.bin saved");
     // 11 minutes later the egg hatches
     int f = fr(false, false, false, false, now + 11 * 60);
-    // 21:56 local with the lights on: a night hatch that the light draws in
-    check(Core.command("state").contains("\"species\":\"wickit\""), "egg hatched after 10 game minutes, into Wickit at night with the lights on");
+    // the lights were on (a new egg's default), so it's Grit, whatever the hour (21:56 local here)
+    check(Core.command("state").contains("\"species\":\"grit\""), "egg hatched after 10 game minutes, into Grit with the lights on");
     String roster = Core.command("species");
     check(roster.contains("\"sheet\":\"seraphex\",\"name\":\"SERAPHEX\",\"stage\":\"PERFECT\"") && roster.contains("15+ battles"),
           "species roster over JNI (" + roster.length() + " chars)");

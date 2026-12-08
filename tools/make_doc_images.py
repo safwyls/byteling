@@ -22,14 +22,15 @@ SCREENS = ["home_day", "feed_menu", "status_2", "charge_shot", "battle_shots", "
            "night_rain_lights_on", "snow_dusk", "evolved", "status_big_glytch", "peer_menu", "gift"]
 SCREENS_TALL = ["home_day", "touch_feed_tiles", "battle_shots", "status_big_glytch", "evolved",
                 "night_rain_lights_on"]
-ROSTER = [["egg", "mote", "grit", "wickit"],
-          ["nebbit", "lumiveil", "spinnet", "smoglet", "kindlet", "gravlet"],
-          ["prismite", "halomir", "chrysalix", "comette", "ringlet", "glytch"],
-          ["nebulisk", "hexmoth", "oculord", "borealyx", "bolidax", "pulsyx", "bitrot"],
-          ["seraphex", "voidmantis", "abyssmaw", "novarex", "binaryx"],
-          ["empyrean", "eclipsar", "singulon", "noctarch"],
-          ["glytch_aurora", "glytch_stardust", "glytch_moth", "glytch_meteor", "glytch_gravity"],
-          ["bitrot_aurora", "bitrot_stardust", "bitrot_moth", "bitrot_meteor", "bitrot_gravity"]]
+# Forms a new pet can reach (the retired moth and insect forms are left out).
+ROSTER = [["egg", "mote", "grit"],
+          ["nebbit", "lumiveil", "smoglet", "kindlet", "gravlet"],
+          ["prismite", "halomir", "comette", "ringlet", "glytch"],
+          ["nebulisk", "borealyx", "oculord", "bitrot", "bolidax", "pulsyx"],
+          ["seraphex", "abyssmaw", "novarex", "binaryx"],
+          ["empyrean", "eclipsar", "singulon"],
+          ["glytch_aurora", "glytch_stardust", "glytch_meteor", "glytch_gravity"],
+          ["bitrot_aurora", "bitrot_stardust", "bitrot_meteor", "bitrot_gravity"]]
 
 
 def frames(d):
@@ -47,7 +48,7 @@ def grid(fr, names, cols, out, s=2, gap=16):
     im.save(out)
 
 
-def roster(fr, out, s=2, cols=7):
+def roster(fr, out, s=2, cols=6):
     x0, x1, y0, y1 = 96, 220, 86, 223        # the pet's box in a 320x263 frame
     cw, ch = (x1 - x0) * s, (y1 - y0) * s
     egg = Image.open(fr["sp_egg"]).convert("RGB")   # scenery either side of the pet, tiled behind each row

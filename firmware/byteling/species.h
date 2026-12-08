@@ -50,14 +50,18 @@ const char* speciesTintName(int species);
 // it down again. Tuned against simulated care (see firmware/tools/sim.cpp, "weight forks").
 constexpr int HEAVY_BABY = 50;     // Mote -> Nebbit, Grit -> Gravlet (otherwise Lumiveil, Kindlet)
 constexpr int HEAVY_CHILD = 70;    // Halomir -> Nebulisk, Comette -> Pulsyx
-constexpr int LEAN_CHILD = 30;     // Chrysalix -> Borealyx
+constexpr int LEAN_CHILD = 30;     // Prismite -> Borealyx (and retired Chrysalix)
 constexpr int HEAVY_ADULT = 80;    // Bolidax -> Binaryx
 constexpr int HEAVY_PERFECT = 90;  // Novarex -> Singulon
-constexpr int CHILD_BATTLES = 5;   // Prismite -> Hexmoth, Ringlet -> Bolidax
+constexpr int CHILD_BATTLES = 5;   // Ringlet -> Bolidax
 
 struct Pet;
 // What the pet becomes now (or -1 to stay), given its record in the current form. An egg hatches
-// by the local hour (0-23) and the lights; without an hour it becomes Mote.
-int evolveTarget(const Pet& p, int localHour = -1);
+// by the lights: on, Grit; off, Mote.
+int evolveTarget(const Pet& p);
+// Forms no new pet can reach: the moth line and the insect forms (Wickit, Spinnet, Chrysalix,
+// Hexmoth, Voidmantis, Noctarch, and the moth Glytch and Bitrot), kept for a later roster. Their art
+// and slots stay, and a pet already in one keeps evolving by the old rules.
+bool speciesRetired(int sp);
 // How a form is reached, in words, for the spoiler view in the app and on the web page.
 const char* evolveHow(int species);

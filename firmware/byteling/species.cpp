@@ -92,41 +92,44 @@ static int bitrotFor(int sp) {
   return l == LINE_NONE ? SP_BITROT : SP_BITROT_AURORA + l;
 }
 
+bool speciesRetired(int sp) {
+  switch (sp) {
+    case SP_WICKIT: case SP_SPINNET: case SP_CHRYSALIX: case SP_GLYTCH_MOTH: case SP_BITROT_MOTH:
+    case SP_HEXMOTH: case SP_VOIDMANTIS: case SP_NOCTARCH: return true;
+    default: return false;
+  }
+}
+
 // Keep these in step with evolveTarget below. The counts (mistakes, trainings, overfeeding,
 // battles) are what happened in the form it evolves from; they reset at each evolution. Weight
 // is the pet's weight when it evolves, as the status screen shows it.
 const char* evolveHow(int species) {
+  if (speciesRetired(species))
+    return "Retired for now: no new pet can become one. A pet that already has keeps growing by the old rules.";
   switch (species) {
     case SP_EGG: return "Every Byteling starts as an egg.";
-    case SP_MOTE: return "Hatches from the egg at night (20:00-05:00) with the lights off.";
-    case SP_WICKIT: return "Hatches from the egg at night (20:00-05:00) with the lights on.";
-    case SP_GRIT: return "Hatches from the egg by day (05:00-20:00).";
+    case SP_MOTE: return "Hatches from the egg with the lights off.";
+    case SP_GRIT: return "Hatches from the egg with the lights on.";
     case SP_NEBBIT: return "From Mote after 1 hour, weighing 50 g or more, with 0-1 care mistakes.";
     case SP_LUMIVEIL: return "From Mote after 1 hour, weighing under 50 g, with 0-1 care mistakes.";
     case SP_GRAVLET: return "From Grit after 1 hour, weighing 50 g or more, with 0-1 care mistakes.";
     case SP_KINDLET: return "From Grit after 1 hour, weighing under 50 g, with 0-1 care mistakes.";
-    case SP_SPINNET: return "From Wickit after 1 hour, with 0-1 care mistakes.";
     case SP_SMOGLET: return "From any Baby I after 1 hour with 2 or more care mistakes.";
     case SP_HALOMIR: return "From Lumiveil after 1 day, with 3 or fewer care mistakes.";
     case SP_PRISMITE: return "From Nebbit after 1 day, with 3 or fewer care mistakes.";
-    case SP_CHRYSALIX: return "From Spinnet after 1 day, with 3 or fewer care mistakes.";
     case SP_COMETTE: return "From Kindlet after 1 day, with 3 or fewer care mistakes.";
     case SP_RINGLET: return "From Gravlet after 1 day, with 3 or fewer care mistakes.";
     case SP_GLYTCH: return "From Smoglet after 1 day.";
     case SP_GLYTCH_AURORA: return "From Lumiveil after 1 day, with 4 or more care mistakes.";
     case SP_GLYTCH_STARDUST: return "From Nebbit after 1 day, with 4 or more care mistakes.";
-    case SP_GLYTCH_MOTH: return "From Spinnet after 1 day, with 4 or more care mistakes.";
     case SP_GLYTCH_METEOR: return "From Kindlet after 1 day, with 4 or more care mistakes.";
     case SP_GLYTCH_GRAVITY: return "From Gravlet after 1 day, with 4 or more care mistakes.";
     case SP_BOREALYX:
       return "After 1.5 days, well raised (12+ trainings, 3 or fewer mistakes, overfed under 8 times): from Halomir "
-             "weighing under 70 g, or from Chrysalix weighing 30 g or less.";
+             "weighing under 70 g, or from Prismite weighing 30 g or less.";
     case SP_NEBULISK:
       return "After 1.5 days, well raised (12+ trainings, 3 or fewer mistakes, overfed under 8 times): from Prismite "
-             "with fewer than 5 battles, or from Halomir weighing 70 g or more.";
-    case SP_HEXMOTH:
-      return "After 1.5 days, well raised (12+ trainings, 3 or fewer mistakes, overfed under 8 times): from Chrysalix "
-             "weighing over 30 g, or from Prismite after 5+ battles.";
+             "weighing over 30 g, or from Halomir weighing 70 g or more.";
     case SP_BOLIDAX:
       return "After 1.5 days, well raised (12+ trainings, 3 or fewer mistakes, overfed under 8 times): from Comette "
              "weighing under 70 g, or from Ringlet after 5+ battles.";
@@ -137,11 +140,9 @@ const char* evolveHow(int species) {
     case SP_BITROT: return "From Glytch after 1.5 days, if it isn't raised well enough for Oculord.";
     case SP_BITROT_AURORA: return "After 1.5 days from Halomir, or an aurora Glytch, not raised well enough for an Adult.";
     case SP_BITROT_STARDUST: return "After 1.5 days from Prismite, or a stardust Glytch, not raised well enough for an Adult.";
-    case SP_BITROT_MOTH: return "After 1.5 days from Chrysalix, or a moth Glytch, not raised well enough for an Adult.";
     case SP_BITROT_METEOR: return "After 1.5 days from Comette, or a meteor Glytch, not raised well enough for an Adult.";
     case SP_BITROT_GRAVITY: return "After 1.5 days from Ringlet, or a gravity Glytch, not raised well enough for an Adult.";
-    case SP_SERAPHEX: return "From Nebulisk or Borealyx after 2 days: 15+ battles, 70% or more won.";
-    case SP_VOIDMANTIS: return "After 2 days with 15+ battles: from Hexmoth with 60% or more won, or from Oculord with 70% or more.";
+    case SP_SERAPHEX: return "After 2 days with 15+ battles and 70% or more won: from Nebulisk, Borealyx or Oculord.";
     case SP_ABYSSMAW: return "From Oculord or any Bitrot after 2 days: 15+ battles, 50% or more won.";
     case SP_NOVAREX: return "From Bolidax after 2 days: 15+ battles, 60% or more won, weighing under 80 g.";
     case SP_BINARYX:
@@ -150,27 +151,23 @@ const char* evolveHow(int species) {
       return "After 3 days with 20+ battles and 70% or more won: from Seraphex, or from Novarex weighing under 90 g.";
     case SP_SINGULON:
       return "After 3 days with 20+ battles and 70% or more won: from Binaryx, or from Novarex weighing 90 g or more.";
-    case SP_NOCTARCH: return "From Voidmantis after 3 days: 20+ battles, 60% or more won.";
     case SP_ECLIPSAR:
-      return "After 3 days with 20+ battles: from Novarex or Binaryx with 50-69% won, from Voidmantis with 50-59%, or "
+      return "After 3 days with 20+ battles: from Novarex or Binaryx with 50-69% won, from Seraphex with 50-59%, or "
              "from Abyssmaw with 60% or more.";
     default: return "";
   }
 }
 
-int evolveTarget(const Pet& p, int localHour) {
+int evolveTarget(const Pet& p) {
   const bool heavyBaby = p.weight >= HEAVY_BABY;
   const bool wellRaised = p.trainings >= 12 && p.mistakes <= 3 && p.overfeed < 8;
   const bool fought = p.battles >= CHILD_BATTLES;
   switch (p.species) {
-    case SP_EGG:
-      if (localHour < 0) return SP_MOTE;
-      if (localHour >= 5 && localHour < 20) return SP_GRIT;
-      return p.lightsOn ? SP_WICKIT : SP_MOTE;
+    case SP_EGG: return p.lightsOn ? SP_GRIT : SP_MOTE;   // the owner picks, at any hour
     // Baby I -> Baby II: mistakes, then weight
     case SP_MOTE: return p.mistakes >= 2 ? SP_SMOGLET : heavyBaby ? SP_NEBBIT : SP_LUMIVEIL;
     case SP_GRIT: return p.mistakes >= 2 ? SP_SMOGLET : heavyBaby ? SP_GRAVLET : SP_KINDLET;
-    case SP_WICKIT: return p.mistakes >= 2 ? SP_SMOGLET : SP_SPINNET;
+    case SP_WICKIT: return p.mistakes >= 2 ? SP_SMOGLET : SP_SPINNET;   // retired: only pets already on it
     // Baby II -> Child: the line's own Child, or a Glytch in its colours
     case SP_LUMIVEIL: return p.mistakes <= 3 ? SP_HALOMIR : glytchFor(p.species);
     case SP_NEBBIT: return p.mistakes <= 3 ? SP_PRISMITE : glytchFor(p.species);
@@ -184,8 +181,8 @@ int evolveTarget(const Pet& p, int localHour) {
       return p.weight >= HEAVY_CHILD ? SP_NEBULISK : SP_BOREALYX;
     case SP_PRISMITE:
       if (!wellRaised) return bitrotFor(p.species);
-      return fought ? SP_HEXMOTH : SP_NEBULISK;
-    case SP_CHRYSALIX:
+      return p.weight <= LEAN_CHILD ? SP_BOREALYX : SP_NEBULISK;
+    case SP_CHRYSALIX:   // retired
       if (!wellRaised) return bitrotFor(p.species);
       return p.weight <= LEAN_CHILD ? SP_BOREALYX : SP_HEXMOTH;
     case SP_COMETTE:
@@ -200,10 +197,10 @@ int evolveTarget(const Pet& p, int localHour) {
     // From here on, evolving takes a battle record in the current form.
     case SP_NEBULISK:
     case SP_BOREALYX: return (p.battles >= 15 && winPct(p) >= 70) ? SP_SERAPHEX : -1;
-    case SP_HEXMOTH: return (p.battles >= 15 && winPct(p) >= 60) ? SP_VOIDMANTIS : -1;
+    case SP_HEXMOTH: return (p.battles >= 15 && winPct(p) >= 60) ? SP_VOIDMANTIS : -1;   // retired
     case SP_OCULORD:
       if (p.battles < 15) return -1;
-      if (winPct(p) >= 70) return SP_VOIDMANTIS;   // the way back from neglect
+      if (winPct(p) >= 70) return SP_SERAPHEX;   // the way back from neglect
       return winPct(p) >= 50 ? SP_ABYSSMAW : -1;
     case SP_BITROT:
     case SP_BITROT_AURORA: case SP_BITROT_STARDUST: case SP_BITROT_MOTH: case SP_BITROT_METEOR: case SP_BITROT_GRAVITY:
@@ -212,7 +209,10 @@ int evolveTarget(const Pet& p, int localHour) {
       if (p.battles < 15 || winPct(p) < 60) return -1;
       return p.weight >= HEAVY_ADULT ? SP_BINARYX : SP_NOVAREX;
     case SP_PULSYX: return (p.battles >= 15 && winPct(p) >= 60) ? SP_BINARYX : -1;
-    case SP_SERAPHEX: return (p.battles >= 20 && winPct(p) >= 70) ? SP_EMPYREAN : -1;
+    case SP_SERAPHEX:   // 60-69% stays a Seraphex
+      if (p.battles < 20) return -1;
+      if (winPct(p) >= 70) return SP_EMPYREAN;
+      return (winPct(p) >= 50 && winPct(p) < 60) ? SP_ECLIPSAR : -1;
     case SP_NOVAREX:
       if (p.battles < 20 || winPct(p) < 50) return -1;
       if (winPct(p) < 70) return SP_ECLIPSAR;
@@ -220,7 +220,7 @@ int evolveTarget(const Pet& p, int localHour) {
     case SP_BINARYX:
       if (p.battles < 20 || winPct(p) < 50) return -1;
       return winPct(p) >= 70 ? SP_SINGULON : SP_ECLIPSAR;
-    case SP_VOIDMANTIS:
+    case SP_VOIDMANTIS:   // retired
       if (p.battles < 20 || winPct(p) < 50) return -1;
       return winPct(p) >= 60 ? SP_NOCTARCH : SP_ECLIPSAR;
     case SP_ABYSSMAW: return (p.battles >= 20 && winPct(p) >= 60) ? SP_ECLIPSAR : -1;

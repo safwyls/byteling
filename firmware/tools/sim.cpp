@@ -162,18 +162,15 @@ int main(int argc, char** argv) {
   CHECK(sizeof(Pet) < 1024, "pet blob is %zu bytes", sizeof(Pet));
   tickTo(T0 + 9 * 60);
   CHECK(pet.species == SP_EGG, "hatched too early");
-  {  // what hatches: 04:10 local is night, where the lights decide; by day it's Grit
+  {  // what hatches: the lights decide, at any hour (04:10 local here)
     Pet g = pet;
     petTick(g, T0 + 10 * 60, world.tz, Mods());
-    CHECK(g.species == SP_WICKIT, "night, lights on: Wickit (species %d)", g.species);
+    CHECK(g.species == SP_GRIT, "night, lights on: Grit (species %d)", g.species);
     Pet d = pet;
-    d.lastTick += 8 * 3600; d.born += 8 * 3600;   // the same egg at 12:09 local
+    d.lastTick += 8 * 3600; d.born += 8 * 3600;   // the same egg at 12:09 local, lights off
+    petSetLights(d, false);
     petTick(d, d.lastTick + 60, world.tz, Mods());
-    CHECK(d.species == SP_GRIT, "by day: Grit (species %d)", d.species);
-    Pet e = pet;
-    e.lastTick += 3600; e.born += 3600;            // 05:09 local: dawn counts as day
-    petTick(e, e.lastTick + 60, world.tz, Mods());
-    CHECK(e.species == SP_GRIT, "dawn: Grit (species %d)", e.species);
+    CHECK(d.species == SP_MOTE, "by day, lights off: Mote (species %d)", d.species);
     gPetEvolvedFrom = -1;
   }
   petSetLights(pet, false);
@@ -222,7 +219,7 @@ int main(int argc, char** argv) {
     Pet g1 = babyHour(SP_GRIT, -1), g2 = babyHour(SP_GRIT, 10);
     CHECK(g1.species == SP_KINDLET && g2.species == SP_GRAVLET, "Grit: lean Kindlet, heavy Gravlet (%d, %d)", g1.species, g2.species);
     Pet w = babyHour(SP_WICKIT, 10);
-    CHECK(w.species == SP_SPINNET, "Wickit -> Spinnet (species %d)", w.species);
+    CHECK(w.species == SP_SPINNET, "a Wickit from before the moth line was retired still -> Spinnet (species %d)", w.species);
     Pet n = pet;
     n.species = SP_MOTE; n.stageMin = 0; n.mistakes = 0; n.hunger = n.strength = 0; n.hungerCall = n.strengthCall = 0;
     petTick(n, n.lastTick + 61 * 60, world.tz, Mods());
@@ -402,18 +399,19 @@ int main(int argc, char** argv) {
     CHECK(at(SP_NEBBIT, 2, 0, 0, 30, 0, 0) == SP_PRISMITE, "nebbit good -> prismite");
     CHECK(at(SP_NEBBIT, 6, 0, 0, 30, 0, 0) == SP_GLYTCH_STARDUST, "nebbit poor -> stardust glytch");
     CHECK(at(SP_LUMIVEIL, 1, 0, 0, 30, 0, 0) == SP_HALOMIR && at(SP_LUMIVEIL, 4, 0, 0, 30, 0, 0) == SP_GLYTCH_AURORA, "lumiveil");
-    CHECK(at(SP_SPINNET, 3, 0, 0, 30, 0, 0) == SP_CHRYSALIX && at(SP_SPINNET, 4, 0, 0, 30, 0, 0) == SP_GLYTCH_MOTH, "spinnet");
+    CHECK(at(SP_SPINNET, 3, 0, 0, 30, 0, 0) == SP_CHRYSALIX && at(SP_SPINNET, 4, 0, 0, 30, 0, 0) == SP_GLYTCH_MOTH, "a retired spinnet keeps its rules");
     CHECK(at(SP_KINDLET, 0, 0, 0, 30, 0, 0) == SP_COMETTE && at(SP_KINDLET, 9, 0, 0, 30, 0, 0) == SP_GLYTCH_METEOR, "kindlet");
     CHECK(at(SP_GRAVLET, 0, 0, 0, 30, 0, 0) == SP_RINGLET && at(SP_GRAVLET, 9, 0, 0, 30, 0, 0) == SP_GLYTCH_GRAVITY, "gravlet");
     CHECK(at(SP_SMOGLET, 0, 0, 0, 30, 0, 0) == SP_GLYTCH, "smoglet -> glytch in its own colours");
     // Child -> Adult: well raised = 12+ trainings, 3 or fewer mistakes, overfed under 8 times
-    CHECK(at(SP_PRISMITE, 0, 12, 0, 50, 0, 0) == SP_NEBULISK, "prismite -> nebulisk");
-    CHECK(at(SP_PRISMITE, 0, 12, 0, 50, 5, 3) == SP_HEXMOTH, "prismite after 5 battles -> hexmoth");
+    CHECK(at(SP_PRISMITE, 0, 12, 0, 31, 0, 0) == SP_NEBULISK && at(SP_PRISMITE, 0, 12, 0, 30, 0, 0) == SP_BOREALYX,
+          "prismite by weight: over 30 g nebulisk, else borealyx");
+    CHECK(at(SP_PRISMITE, 0, 12, 0, 50, 5, 3) == SP_NEBULISK, "battles don't send prismite anywhere now");
     CHECK(at(SP_PRISMITE, 0, 11, 0, 50, 0, 0) == SP_BITROT_STARDUST, "prismite undertrained -> stardust bitrot");
     CHECK(at(SP_PRISMITE, 4, 20, 0, 50, 0, 0) == SP_BITROT_STARDUST, "prismite with 4 mistakes -> bitrot");
     CHECK(at(SP_PRISMITE, 0, 20, 8, 50, 0, 0) == SP_BITROT_STARDUST, "prismite overfed 8 times -> bitrot");
     CHECK(at(SP_HALOMIR, 0, 12, 0, 69, 0, 0) == SP_BOREALYX && at(SP_HALOMIR, 0, 12, 0, 70, 0, 0) == SP_NEBULISK, "halomir by weight");
-    CHECK(at(SP_CHRYSALIX, 0, 12, 0, 31, 0, 0) == SP_HEXMOTH && at(SP_CHRYSALIX, 0, 12, 0, 30, 0, 0) == SP_BOREALYX, "chrysalix by weight");
+    CHECK(at(SP_CHRYSALIX, 0, 12, 0, 31, 0, 0) == SP_HEXMOTH && at(SP_CHRYSALIX, 0, 12, 0, 30, 0, 0) == SP_BOREALYX, "a retired chrysalix keeps its rules");
     CHECK(at(SP_COMETTE, 0, 12, 0, 69, 0, 0) == SP_BOLIDAX && at(SP_COMETTE, 0, 12, 0, 70, 0, 0) == SP_PULSYX, "comette by weight");
     CHECK(at(SP_COMETTE, 5, 12, 0, 50, 0, 0) == SP_BITROT_METEOR, "comette poorly raised -> meteor bitrot");
     CHECK(at(SP_RINGLET, 0, 12, 0, 50, 4, 4) == SP_PULSYX && at(SP_RINGLET, 0, 12, 0, 50, 5, 0) == SP_BOLIDAX, "ringlet by battles");
@@ -424,38 +422,49 @@ int main(int argc, char** argv) {
     CHECK(at(SP_NEBULISK, 0, 0, 0, 50, 15, 11) == SP_SERAPHEX, "nebulisk 73%% -> seraphex");
     CHECK(at(SP_NEBULISK, 0, 0, 0, 50, 15, 9) == -1, "nebulisk 60%% stays");
     CHECK(at(SP_BOREALYX, 0, 0, 0, 50, 15, 11) == SP_SERAPHEX, "borealyx -> seraphex");
-    CHECK(at(SP_HEXMOTH, 0, 0, 0, 50, 15, 9) == SP_VOIDMANTIS, "hexmoth 60%% -> voidmantis");
-    CHECK(at(SP_OCULORD, 0, 0, 0, 50, 15, 11) == SP_VOIDMANTIS && at(SP_OCULORD, 0, 0, 0, 50, 15, 8) == SP_ABYSSMAW &&
-              at(SP_OCULORD, 0, 0, 0, 50, 15, 7) == -1, "oculord: voidmantis at 70%%, abyssmaw at 50%%");
+    CHECK(at(SP_HEXMOTH, 0, 0, 0, 50, 15, 9) == SP_VOIDMANTIS, "a retired hexmoth 60%% -> voidmantis");
+    CHECK(at(SP_OCULORD, 0, 0, 0, 50, 15, 11) == SP_SERAPHEX && at(SP_OCULORD, 0, 0, 0, 50, 15, 8) == SP_ABYSSMAW &&
+              at(SP_OCULORD, 0, 0, 0, 50, 15, 7) == -1, "oculord: seraphex at 70%%, abyssmaw at 50%%");
     CHECK(at(SP_BITROT_AURORA, 0, 0, 0, 50, 15, 8) == SP_ABYSSMAW, "a tinted bitrot -> abyssmaw");
     CHECK(at(SP_BOLIDAX, 0, 0, 0, 79, 15, 9) == SP_NOVAREX && at(SP_BOLIDAX, 0, 0, 0, 80, 15, 9) == SP_BINARYX, "bolidax by weight");
     CHECK(at(SP_PULSYX, 0, 0, 0, 50, 15, 9) == SP_BINARYX && at(SP_PULSYX, 0, 0, 0, 50, 15, 8) == -1, "pulsyx -> binaryx at 60%%");
     CHECK(at(SP_NOVAREX, 0, 0, 0, 89, 20, 14) == SP_EMPYREAN && at(SP_NOVAREX, 0, 0, 0, 90, 20, 14) == SP_SINGULON &&
               at(SP_NOVAREX, 0, 0, 0, 50, 20, 10) == SP_ECLIPSAR && at(SP_NOVAREX, 0, 0, 0, 50, 20, 9) == -1, "novarex");
     CHECK(at(SP_BINARYX, 0, 0, 0, 50, 20, 14) == SP_SINGULON && at(SP_BINARYX, 0, 0, 0, 50, 20, 13) == SP_ECLIPSAR, "binaryx");
-    CHECK(at(SP_VOIDMANTIS, 0, 0, 0, 50, 20, 12) == SP_NOCTARCH && at(SP_VOIDMANTIS, 0, 0, 0, 50, 20, 11) == SP_ECLIPSAR, "voidmantis");
-    CHECK(at(SP_SERAPHEX, 0, 0, 0, 50, 20, 14) == SP_EMPYREAN && at(SP_ABYSSMAW, 0, 0, 0, 50, 20, 12) == SP_ECLIPSAR, "seraphex, abyssmaw");
+    CHECK(at(SP_VOIDMANTIS, 0, 0, 0, 50, 20, 12) == SP_NOCTARCH && at(SP_VOIDMANTIS, 0, 0, 0, 50, 20, 11) == SP_ECLIPSAR, "a retired voidmantis");
+    CHECK(at(SP_SERAPHEX, 0, 0, 0, 50, 20, 14) == SP_EMPYREAN && at(SP_SERAPHEX, 0, 0, 0, 50, 20, 11) == SP_ECLIPSAR &&
+              at(SP_SERAPHEX, 0, 0, 0, 50, 20, 10) == SP_ECLIPSAR && at(SP_SERAPHEX, 0, 0, 0, 50, 20, 12) == -1 &&
+              at(SP_SERAPHEX, 0, 0, 0, 50, 20, 9) == -1, "seraphex: empyrean at 70%%, eclipsar at 50-59%%");
+    CHECK(at(SP_ABYSSMAW, 0, 0, 0, 50, 20, 12) == SP_ECLIPSAR, "abyssmaw");
     CHECK(at(SP_EMPYREAN, 0, 0, 0, 50, 40, 40) == -1 && at(SP_SINGULON, 0, 0, 0, 50, 40, 40) == -1, "ultimates stay");
-    // Every form can be reached from the egg, and every evolution lands one stage up.
+    // Every form but the retired ones can be reached from the egg, and every evolution lands one stage up.
     bool seen[SP_COUNT] = {};
     seen[SP_EGG] = true;
     bool stageOk = true;
     for (int pass = 0; pass < 8; pass++)
       for (int sp = 0; sp < SP_COUNT; sp++) {
         if (!seen[sp]) continue;
-        for (int hour : {3, 12}) for (int lights : {0, 1}) for (int mi : {0, 2, 5}) for (int tr : {0, 12})
+        for (int lights : {0, 1}) for (int mi : {0, 2, 5}) for (int tr : {0, 12})
           for (int of : {0, 9}) for (int wt : {20, 40, 75, 100}) for (int ba : {0, 5, 20}) for (int pct : {0, 55, 65, 75}) {
             e.species = (uint8_t)sp; e.lightsOn = (uint8_t)lights; e.mistakes = (uint8_t)mi; e.trainings = (uint16_t)tr;
             e.overfeed = (uint8_t)of; e.weight = (uint16_t)wt; e.battles = (uint16_t)ba; e.wins = (uint16_t)(ba * pct / 100);
-            int to = evolveTarget(e, hour);
+            int to = evolveTarget(e);
             if (to < 0) continue;
             if (to >= SP_COUNT || SPECIES[to].stage != SPECIES[sp].stage + 1) stageOk = false;
             else seen[to] = true;
           }
       }
-    int missing = -1;
-    for (int sp = 0; sp < SP_COUNT; sp++) if (!seen[sp]) missing = sp;
+    int missing = -1, retired = -1;
+    for (int sp = 0; sp < SP_COUNT; sp++) {
+      if (!seen[sp] && !speciesRetired(sp)) missing = sp;
+      if (seen[sp] && speciesRetired(sp)) retired = sp;
+    }
     CHECK(missing < 0, "every form is reachable (missing %s)", missing < 0 ? "-" : SPECIES[missing].sheet);
+    CHECK(retired < 0, "no new pet reaches a retired form (%s)", retired < 0 ? "-" : SPECIES[retired].sheet);
+    bool cpuRetired = false;
+    for (uint32_t seed = 1; seed < 400; seed++)
+      for (int st = ST_BABY1; st <= ST_ULTIMATE; st++) cpuRetired |= speciesRetired(battleCpu((uint8_t)st, seed).species);
+    CHECK(!cpuRetired, "no CPU opponent is a retired form");
     CHECK(stageOk, "every evolution goes one stage up");
     int noArt = -1, noHow = -1;
     for (int sp = 0; sp < SP_COUNT; sp++) {
@@ -698,7 +707,7 @@ int main(int argc, char** argv) {
       char tag[32]; snprintf(tag, sizeof tag, "status_big_%s", SPECIES[k].sheet); save(tag);
       home();
     }
-    uiSetTouch(true); pet.species = SP_HEXMOTH; tap0(32, 12); run(2); save("status_big_touch"); home(); uiSetTouch(false);
+    uiSetTouch(true); pet.species = SP_BOREALYX; tap0(32, 12); run(2); save("status_big_touch"); home(); uiSetTouch(false);
     pet.species = keep;
   }
   {  // past pets: two lives, then the screen
@@ -708,7 +717,7 @@ int main(int argc, char** argv) {
     uint32_t t0 = pet.lastTick - 9 * 86400;
     petNew(q, t0, 3, 1);
     CHECK(gHistory.cur.generation == 3 && gHistory.cur.forms == 1, "a new egg starts a record");
-    const int path[] = {SP_MOTE, SP_NEBBIT, SP_PRISMITE, SP_HEXMOTH, SP_VOIDMANTIS, SP_ECLIPSAR};
+    const int path[] = {SP_MOTE, SP_NEBBIT, SP_PRISMITE, SP_NEBULISK, SP_SERAPHEX, SP_ECLIPSAR};
     const uint32_t at[] = {600, 4200, 90000, 220000, 400000, 640000};
     for (int i = 0; i < 6; i++) { q.species = path[i]; q.lastTick = t0 + at[i]; historyEvolved(q); }
     q.lastTick = t0 + 800000; q.ageMin = 800000 / 60; q.totalMistakes = 3; q.totalTrainings = 41;
@@ -830,7 +839,7 @@ int main(int argc, char** argv) {
   world.apState = 3; run(2); save("wifi_failed");
   world.wifi = NET_ONLINE; world.apState = 0; home();
   // evolution animation
-  pet.species = SP_HEXMOTH; gPetEvolvedFrom = SP_PRISMITE; run(30); save("evolve_flash"); run(130); save("evolved"); run(60);
+  pet.species = SP_BOREALYX; gPetEvolvedFrom = SP_PRISMITE; run(30); save("evolve_flash"); run(130); save("evolved"); run(60);
   home();
   // link screen with a peer and an incoming challenge
   world.peerCount = 2;
@@ -863,6 +872,7 @@ int main(int argc, char** argv) {
   }
   // every creature on the ground, for a look
   for (int sp = 0; sp < SP_COUNT; sp++) {
+    pet.species = SP_EGG; run(1);   // an egg sits in the middle: each form starts there, not wherever the last wandered
     pet.species = sp; pet.sick = 0; pet.poop = 0; pet.asleep = 0;
     world.weatherCode = 0; world.now = T0 + 3600 * 8;
     run(4);
@@ -1023,7 +1033,7 @@ int main(int argc, char** argv) {
     n = apiSettings(buf, sizeof buf);
     f = fopen((outDir + "/settings.json").c_str(), "w"); fwrite(buf, 1, n, f); fclose(f);
     CHECK(!strstr(buf, "pass\":\""), "password must never be sent");
-    pet.hunger = 0; pet.asleep = 0; pet.alive = 1; pet.species = SP_HEXMOTH;
+    pet.hunger = 0; pet.asleep = 0; pet.alive = 1; pet.species = SP_NEBULISK;
     apiCommand("act meat", buf, sizeof buf);
     CHECK(strstr(buf, "\"ok\":true") && pet.hunger == 1, "act meat: %s", buf);
     apiCommand("act dance", buf, sizeof buf);
@@ -1053,7 +1063,7 @@ int main(int argc, char** argv) {
   {
     static char buf[4096];
     petNew(pet, world.now, 3, 4242);
-    pet.species = SP_HEXMOTH; pet.weight = 33; pet.trainings = 7; pet.energy = 2; pet.hunger = pet.strength = 3;
+    pet.species = SP_NEBULISK; pet.weight = 33; pet.trainings = 7; pet.energy = 2; pet.hunger = pet.strength = 3;
     pet.lastTick = world.now; pet.asleep = 0; pet.alive = 1;
     Pet original = pet;
     apiCommand("petget", buf, sizeof buf);
@@ -1084,7 +1094,7 @@ int main(int argc, char** argv) {
     // duel: the phone challenges; this side answers with its fighter and starts the same fight
     run(300); dbl(); run(2);
     apiCommand("duel 9 4 3 120 777 ZORP", buf, sizeof buf);
-    CHECK(strstr(buf, "\"ok\":true") && strstr(buf, "\"species\":6"), "duel: %s", buf);
+    CHECK(strstr(buf, "\"ok\":true") && strstr(buf, "\"species\":5"), "duel: %s", buf);   // SP_NEBULISK
     run(20); save("phone_duel");
     int before = pet.battles;
     run(400);
