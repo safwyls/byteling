@@ -131,7 +131,7 @@ const Sheet& sheetGet(const char* name) {
     e.sheet.w = b->w;
     e.sheet.h = b->h;
     e.sheet.n = b->n;
-    e.sheet.px = b->px;
+    e.sheet.pk = b->pk;
     e.sheet.custom = false;
     return e.sheet;
   }
@@ -155,7 +155,13 @@ int creatureFrame(const Sheet& s, int pose) {
 }
 
 bool sheetContent(const Sheet& s, int frame, int& x0, int& y0, int& x1, int& y1) {
-  if (!s.px || frame < 0 || frame >= s.n) return false;
+  if (!s.ok() || frame < 0 || frame >= s.n) return false;
+  if (s.pk) {   // packed frames already keep only their drawn box
+    const PackedFrame& f = s.pk->frames[frame];
+    if (!f.w) return false;
+    x0 = f.x0; y0 = f.y0; x1 = f.x0 + f.w - 1; y1 = f.y0 + f.h - 1;
+    return true;
+  }
   const uint16_t* p = s.px + (size_t)frame * s.w * s.h;
   x0 = s.w; y0 = s.h; x1 = -1; y1 = -1;
   for (int y = 0; y < s.h; y++)

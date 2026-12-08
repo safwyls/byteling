@@ -315,7 +315,9 @@ ignored and the built-in art is shown, marked "rejected" on the page.
 
 Offline, `tools/convert_sprites.py my_art.png mote` makes `mote.spr`. To bake new art into the
 firmware, put PNGs in `sprites/` and run `tools/convert_sprites.py` with no arguments; it regenerates
-`firmware/byteling/sprite_data.cpp`.
+`firmware/byteling/sprite_data.cpp`. Built-in sheets are stored packed (each frame cropped to its
+drawn pixels, one palette index per pixel, up to 255 colours), about a third of the RGB565 size;
+the converter checks every pixel unpacks unchanged. Uploaded `.spr` files stay RGB565.
 
 The built-in art started as generated images, kept in `sprites/source/` with the settings each used
 (`SETTINGS.txt`), and was converted with:

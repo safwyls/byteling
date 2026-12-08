@@ -494,16 +494,16 @@ JFN(jintArray, sheetFrame)(JNIEnv* env, jobject, jstring name, jint frame) {
   std::lock_guard<std::mutex> l(gLock);
   std::string n = jstr(env, name);
   const Sheet& s = sheetGet(n.c_str());
-  if (!s.px || !s.n) return nullptr;
+  if (!s.ok()) return nullptr;
   int f = frame < 0 ? 0 : (frame >= s.n ? s.n - 1 : frame);
   int count = s.w * s.h;
   jintArray out = env->NewIntArray(2 + count);
   jint* o = env->GetIntArrayElements(out, nullptr);
   o[0] = s.w;
   o[1] = s.h;
-  const uint16_t* px = s.px + (size_t)f * count;
+  FrameReader px(s, f);
   for (int i = 0; i < count; i++) {
-    uint16_t c = px[i];
+    uint16_t c = px.at(i % s.w, i / s.w);
     if (c == SPR_KEY) { o[2 + i] = 0; continue; }
     uint32_t r = (c >> 11) * 255 / 31, g = ((c >> 5) & 63) * 255 / 63, b = (c & 31) * 255 / 31;
     o[2 + i] = (jint)(0xFF000000u | r << 16 | g << 8 | b);

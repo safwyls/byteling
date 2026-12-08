@@ -19,6 +19,10 @@ Usage
 
 .spr format (little-endian): "BSPR", version 1, frame w, frame h, frame count,
 then w*h*count RGB565 pixels, frame by frame, row by row. 0xF81F = transparent.
+
+The firmware's own copies are packed instead (see pack_sheet and sprites.h): a palette of up to
+255 colours plus transparent, and for each frame only the box around its drawn pixels, one byte
+per pixel. Packing is checked to give back every pixel unchanged.
 """
 import os
 import struct
@@ -99,26 +103,75 @@ def main():
                     "// from sprites/hd/*.png and sprites/*.png).")
 
 
+def pack_sheet(w, h, n, px):
+    """Built-in storage: a palette (index 0 = transparent) and, per frame, only the box around its
+    drawn pixels as one index per pixel. Returns (palette, indices, frames)."""
+    pal = [KEY]
+    where = {KEY: 0}
+    idx = []
+    frames = []
+    for f in range(n):
+        fr = px[f * w * h:(f + 1) * w * h]
+        drawn = [(x, y) for y in range(h) for x in range(w) if fr[y * w + x] != KEY]
+        if not drawn:
+            frames.append((0, 0, 0, 0, len(idx)))
+            continue
+        x0 = min(x for x, _ in drawn); x1 = max(x for x, _ in drawn)
+        y0 = min(y for _, y in drawn); y1 = max(y for _, y in drawn)
+        frames.append((x0, y0, x1 - x0 + 1, y1 - y0 + 1, len(idx)))
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                c = fr[y * w + x]
+                if c not in where:
+                    where[c] = len(pal)
+                    pal.append(c)
+                idx.append(where[c])
+    if len(pal) > 256:
+        raise SystemExit(f"{len(pal) - 1} colours: a built-in sheet can hold 255")
+    # Unpack it again and check every pixel comes back the same.
+    for f, (x0, y0, bw, bh, off) in enumerate(frames):
+        for y in range(h):
+            for x in range(w):
+                inside = x0 <= x < x0 + bw and y0 <= y < y0 + bh
+                c = pal[idx[off + (y - y0) * bw + (x - x0)]] if inside else KEY
+                if c != px[(f * h + y) * w + x]:
+                    raise SystemExit(f"packing changed frame {f} pixel {x},{y}")
+    return pal, idx, frames
+
+
+def c_array(ctype, name, values, per_line, fmt):
+    out = [f"static const {ctype} {name}[{len(values)}] = {{"]
+    for i in range(0, len(values), per_line):
+        out.append("  " + ", ".join(fmt(v) for v in values[i:i + per_line]) + ",")
+    out.append("};")
+    return out
+
+
 def write_table(fname, rows, cond, sprdir, title):
     lines = [title,
+             "// Each is packed (sprites.h): a palette, then per frame only its drawn box, one index a pixel.",
              "// Sheets uploaded to the board (/sprites/<name>.spr on its flash) override these.",
              '#if __has_include("board_variant.h")', '#include "board_variant.h"', "#endif",
              f"#if {cond}",
              '#include "sprites.h"', ""]
     table = []
-    total = 0
+    plain = packed = 0
     for name, path in rows:
         w, h, n, px = load_sheet(path, name in BACKGROUNDS)
         if sprdir:
             with open(os.path.join(sprdir, name + ".spr"), "wb") as f:
                 f.write(spr_bytes(w, h, n, px))
-        lines.append(f"static const uint16_t PX_{name}[{len(px)}] = {{")
-        for i in range(0, len(px), 16):
-            lines.append("  " + ", ".join(f"0x{v:04X}" for v in px[i:i + 16]) + ",")
+        pal, idx, frames = pack_sheet(w, h, n, px)
+        lines += c_array("uint16_t", f"PAL_{name}", pal, 16, lambda v: f"0x{v:04X}")
+        lines += c_array("uint8_t", f"IX_{name}", idx, 32, str)
+        lines.append(f"static const PackedFrame FR_{name}[{n}] = {{")
+        lines += [f"  {{{x0}, {y0}, {bw}, {bh}, {off}}}," for x0, y0, bw, bh, off in frames]
         lines.append("};")
-        table.append(f'  {{"{name}", {w}, {h}, {n}, PX_{name}}},')
-        total += len(px) * 2
-    lines.append("")
+        lines.append(f"static const PackedSheet PK_{name} = {{PAL_{name}, IX_{name}, FR_{name}}};")
+        lines.append("")
+        table.append(f'  {{"{name}", {w}, {h}, {n}, &PK_{name}}},')
+        plain += len(px) * 2
+        packed += len(pal) * 2 + len(idx) + n * 8
     lines.append("const BuiltinSheet BUILTIN_SHEETS[] = {")
     lines += table
     lines.append("};")
@@ -126,7 +179,7 @@ def write_table(fname, rows, cond, sprdir, title):
     lines.append(f"#endif  // {cond}")
     with open(os.path.join(ROOT, "firmware", "byteling", fname), "w") as f:
         f.write("\n".join(lines) + "\n")
-    print(f"{fname}: {len(table)} sheets, {total // 1024} KB of pixels")
+    print(f"{fname}: {len(table)} sheets, {packed // 1024} KB packed ({plain // 1024} KB as RGB565)")
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 // Sprite sheets: built into the firmware, or replaced by .spr files uploaded to the board.
 //
-// A sheet is N frames of w x h RGB565 pixels; 0xF81F is transparent.
+// A sheet is N frames of w x h pixels, RGB565 once drawn; 0xF81F is transparent.
 // Creatures:  8 square frames, facing left, 16/24/32/48/96 px -> drawn at 96 px. (The AMOLED-1.8
 //             build has its own 60-px built-ins, drawn at 120, plus "icons36", "icons48" and
 //             "items48": sprite_data_hd.cpp.)
@@ -13,18 +13,60 @@
 
 constexpr uint16_t SPR_KEY = 0xF81F;
 
+// Built-in sheets are stored packed: each frame keeps only the box around its drawn pixels, as
+// one byte per pixel indexing the sheet's palette (pal[0] = SPR_KEY). Anything outside a frame's
+// box is transparent. Uploaded sheets (.spr) stay plain RGB565.
+struct PackedFrame {
+  uint8_t x0, y0, w, h;   // the drawn box, in frame pixels (w = 0: an empty frame)
+  uint32_t off;           // where its w*h indices start in PackedSheet::idx
+};
+struct PackedSheet {
+  const uint16_t* pal;
+  const uint8_t* idx;
+  const PackedFrame* frames;
+};
+
 struct BuiltinSheet {
   const char* name;
   uint8_t w, h, n;
-  const uint16_t* px;
+  const PackedSheet* pk;
 };
 extern const BuiltinSheet BUILTIN_SHEETS[];
 extern const int BUILTIN_SHEET_COUNT;
 
 struct Sheet {
   uint8_t w = 0, h = 0, n = 0;
-  const uint16_t* px = nullptr;
   bool custom = false;
+  const uint16_t* px = nullptr;    // an upload: w*h*n RGB565 pixels
+  const PackedSheet* pk = nullptr; // built in
+  bool ok() const { return (px || pk) && w && h && n; }
+  const void* id() const { return px ? (const void*)px : (const void*)pk; }
+};
+
+// One frame's pixels, whichever way the sheet is stored. at() returns SPR_KEY for transparent.
+struct FrameReader {
+  const uint16_t* px = nullptr;   // plain: the frame's first pixel
+  const uint8_t* idx = nullptr;   // packed: the box's first index
+  const uint16_t* pal = nullptr;
+  int w = 0, x0 = 0, y0 = 0, bw = 0, bh = 0;
+  FrameReader(const Sheet& s, int frame) {
+    if (!s.ok() || frame < 0 || frame >= s.n) return;
+    w = s.w;
+    if (s.px) {
+      px = s.px + (size_t)frame * s.w * s.h;
+      return;
+    }
+    const PackedFrame& f = s.pk->frames[frame];
+    idx = s.pk->idx + f.off;
+    pal = s.pk->pal;
+    x0 = f.x0; y0 = f.y0; bw = f.w; bh = f.h;
+  }
+  uint16_t at(int x, int y) const {
+    if (px) return px[y * w + x];
+    unsigned dx = (unsigned)(x - x0), dy = (unsigned)(y - y0);
+    if (dx >= (unsigned)bw || dy >= (unsigned)bh) return SPR_KEY;
+    return pal[idx[dy * bw + dx]];
+  }
 };
 
 enum CreatureFrame { F_IDLE_A, F_IDLE_B, F_HAPPY, F_NO, F_EAT_A, F_EAT_B, F_SLEEP, F_ATTACK, F_COUNT };

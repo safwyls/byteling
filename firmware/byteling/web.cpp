@@ -102,8 +102,23 @@ void handleSheet() {
   gServer.sendHeader("Cache-Control", "no-store");
   gServer.send(200, "application/octet-stream", "");
   gServer.sendContent((const char*)hdr, 8);
-  const char* p = (const char*)s.px;
-  for (size_t off = 0; off < px; off += 4096) gServer.sendContent(p + off, px - off < 4096 ? px - off : 4096);
+  if (s.px) {
+    const char* p = (const char*)s.px;
+    for (size_t off = 0; off < px; off += 4096) gServer.sendContent(p + off, px - off < 4096 ? px - off : 4096);
+    return;
+  }
+  // A built-in sheet is stored packed: unpack it to RGB565 a piece at a time.
+  uint16_t buf[256];
+  int k = 0;
+  for (int f = 0; f < s.n; f++) {
+    FrameReader fr(s, f);
+    for (int y = 0; y < s.h; y++)
+      for (int x = 0; x < s.w; x++) {
+        buf[k++] = fr.at(x, y);
+        if (k == 256) { gServer.sendContent((const char*)buf, sizeof buf); k = 0; }
+      }
+  }
+  if (k) gServer.sendContent((const char*)buf, k * 2);
 }
 
 void handleUploadData() {

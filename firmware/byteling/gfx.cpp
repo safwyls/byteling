@@ -103,14 +103,14 @@ void textCenteredShadow(int cx, int y, const char* s, uint16_t c, int scale) {
 }
 
 void sprite(const Sheet& s, int frame, int x, int y, int scale, bool flip, SpriteMode mode, uint16_t tint) {
-  if (!s.px || frame < 0 || frame >= s.n) return;
-  const uint16_t* src = s.px + (size_t)frame * s.w * s.h;
+  if (!s.ok() || frame < 0 || frame >= s.n) return;
+  FrameReader src(s, frame);
   const uint16_t white = rgb(255, 255, 255), dark = hex(0x0a0614);
   for (int sy = 0; sy < s.h; sy++) {
     int py = y + sy * scale;
     if (py + scale <= 0 || py >= H) continue;
     for (int sx = 0; sx < s.w; sx++) {
-      uint16_t c = src[sy * s.w + (flip ? s.w - 1 - sx : sx)];
+      uint16_t c = src.at(flip ? s.w - 1 - sx : sx, sy);
       if (c == SPR_KEY) continue;
       if (mode == SPR_WHITE) c = white;
       else if (mode == SPR_DARK) c = dark;
@@ -123,18 +123,18 @@ void sprite(const Sheet& s, int frame, int x, int y, int scale, bool flip, Sprit
   }
 }
 void spriteSized(const Sheet& s, int frame, int x, int y, int dw, int dh, bool flip, SpriteMode mode, uint16_t tint) {
-  if (!s.px || frame < 0 || frame >= s.n || dw <= 0 || dh <= 0) return;
-  const uint16_t* src = s.px + (size_t)frame * s.w * s.h;
+  if (!s.ok() || frame < 0 || frame >= s.n || dw <= 0 || dh <= 0) return;
+  FrameReader src(s, frame);
   const uint16_t white = rgb(255, 255, 255), dark = hex(0x0a0614);
   for (int dy = 0; dy < dh; dy++) {
     int py = y + dy;
     if (py < 0 || py >= H) continue;
-    const uint16_t* row = src + (dy * s.h / dh) * s.w;
+    int sy = dy * s.h / dh;
     for (int dx = 0; dx < dw; dx++) {
       int px = x + dx;
       if (px < 0 || px >= W) continue;
       int sx = dx * s.w / dw;
-      uint16_t c = row[flip ? s.w - 1 - sx : sx];
+      uint16_t c = src.at(flip ? s.w - 1 - sx : sx, sy);
       if (c == SPR_KEY) continue;
       if (mode == SPR_WHITE) c = white;
       else if (mode == SPR_DARK) c = dark;

@@ -85,6 +85,22 @@ public class T {
     check(Core.speciesSheet(6).equals("hexmoth"), "species sheet lookup");
     int[] px = Core.sheetFrame("hexmoth", 0);
     check(px != null && px[0] == 60 && px[1] == 60 && px.length == 2 + 60 * 60, "sprite frame for the hub (60x60 ARGB, the HD set)");
+    {  // the packed built-in gives back the source art pixel for pixel
+      java.awt.image.BufferedImage im = javax.imageio.ImageIO.read(new java.io.File("../../../sprites/hd/hexmoth.png"));
+      int bad = 0, drawn = 0;
+      for (int y = 0; y < 60; y++)
+        for (int x = 0; x < 60; x++) {
+          int p = im.getRGB(x, y), want = 0;
+          if ((p >>> 24) >= 128) {
+            int c = ((p >> 19) & 31) << 11 | ((p >> 10) & 63) << 5 | ((p >> 3) & 31);
+            if (c == 0xF81F) c = 0xF81E;
+            want = 0xFF000000 | ((c >> 11) * 255 / 31) << 16 | (((c >> 5) & 63) * 255 / 63) << 8 | ((c & 31) * 255 / 31);
+            drawn++;
+          }
+          if (px[2 + y * 60 + x] != want) bad++;
+        }
+      check(bad == 0 && drawn > 500, "hub frame matches sprites/hd/hexmoth.png (" + drawn + " drawn pixels, " + bad + " differ)");
+    }
     int[] bi = Core.builtinInfo("bg_night");
     check(bi != null && bi[0] == 160 && bi[1] == 58 && bi[2] == 1, "scene sheet is 160x58, one frame");
     int[] info = Core.builtinInfo("items");

@@ -129,7 +129,7 @@ const Sheet& items() { return sheetGet("items"); }
 const Sheet& sizedSheet(const Sheet& base, const char* name, int px) {
   if (base.custom || px == base.w) return base;
   const Sheet& hd = sheetGet(name);
-  return hd.px && hd.w == px ? hd : base;
+  return hd.ok() && hd.w == px ? hd : base;
 }
 
 void drawIcon(int f, int cx, int y, SpriteMode m = SPR_NORMAL, int px = 24) {
@@ -272,7 +272,7 @@ void drawTileArt(const Tile& t, int cx, int cy, SpriteMode m) {
   if (t.src == TS_ICON) sh = &sizedSheet(icons(), "icons48", TILE_ART);
   else if (t.src == TS_ITEM) { sh = &sizedSheet(items(), "items48", TILE_ART); f = itemFrame(*sh, f); }
   else if (t.src == TS_EGG) { sh = &sheetGet(SPECIES[SP_EGG].sheet); f = creatureFrame(*sh, F_IDLE_A); }
-  if (!sh || !sh->px || !sh->w) return;
+  if (!sh || !sh->ok()) return;
   int dh = TILE_ART * sh->h / sh->w;
   if (TILE_ART % sh->w == 0) sprite(*sh, f, cx - TILE_ART / 2, cy - dh / 2, TILE_ART / sh->w, false, m);
   else spriteSized(*sh, f, cx - TILE_ART / 2, cy - dh / 2, TILE_ART, dh, false, m);
@@ -1017,16 +1017,16 @@ void drawStatus() {
       // empty margins), scaled up by the largest whole step that fits.
       const Sheet& sh = sheetGet(s.sheet);
       int f = creatureFrame(sh, F_IDLE_A), cx0, cy0, cx1, cy1;
-      if (!sh.px || !sheetContent(sh, f, cx0, cy0, cx1, cy1)) break;
+      if (!sh.ok() || !sheetContent(sh, f, cx0, cy0, cx1, cy1)) break;
       int ax0 = 176, ax1 = W - 14, ay0 = SCENE_Y0 + 6, ay1 = SCENE_Y1 - (touchUi ? 6 : 26);
       int cw = cx1 - cx0 + 1, ch = cy1 - cy0 + 1;
       int k = (ax1 - ax0) / cw < (ay1 - ay0) / ch ? (ax1 - ax0) / cw : (ay1 - ay0) / ch;
       if (k < 1) k = 1;
       int ox = (ax0 + ax1 - cw * k) / 2, oy = (ay0 + ay1 - ch * k) / 2;
-      const uint16_t* src = sh.px + (size_t)f * sh.w * sh.h;
+      FrameReader src(sh, f);
       for (int py = cy0; py <= cy1; py++)
         for (int px = cx0; px <= cx1; px++) {
-          uint16_t c = src[py * sh.w + px];
+          uint16_t c = src.at(px, py);
           if (c != SPR_KEY) rect(ox + (px - cx0) * k, oy + (py - cy0) * k, k, k, c);
         }
       break;
@@ -1567,7 +1567,7 @@ void drawDeath() {
 // on `bottom`, centred on cx.
 void miniCreature(int species, int cx, int bottom, int maxPx) {
   const Sheet& s = sheetGet(SPECIES[species].sheet);
-  if (!s.px) return;
+  if (!s.ok()) return;
   if (s.w > maxPx && s.w % maxPx) {   // e.g. the tall layout's 60-px sheets into a 48-px slot
     int f = creatureFrame(s, F_IDLE_A), h = maxPx * s.h / s.w;
     spriteSized(s, f, cx - maxPx / 2, bottom - h, maxPx, h);
@@ -1576,11 +1576,11 @@ void miniCreature(int species, int cx, int bottom, int maxPx) {
   int step = (s.w + maxPx - 1) / maxPx;
   if (step < 1) step = 1;
   int f = creatureFrame(s, F_IDLE_A);
-  const uint16_t* src = s.px + (size_t)f * s.w * s.h;
+  FrameReader src(s, f);
   int w = s.w / step, h = s.h / step, x0 = cx - w / 2, y0 = bottom - h;
   for (int y = 0; y < h; y++)
     for (int x = 0; x < w; x++) {
-      uint16_t c = src[(y * step) * s.w + x * step];
+      uint16_t c = src.at(x * step, y * step);
       if (c != SPR_KEY) pixel(x0 + x, y0 + y, c);
     }
 }

@@ -23,7 +23,7 @@ constexpr int MAX_DOTS = 96;
 Dot dots[MAX_DOTS];
 int nDots = 0;
 int cacheKey = -1;
-const uint16_t* cacheArt = nullptr;   // the background image the cache was built from
+const void* cacheArt = nullptr;   // the background image the cache was built from
 
 enum Phase { PH_NIGHT, PH_DAWN, PH_DAY, PH_DUSK };
 
@@ -84,7 +84,7 @@ void buildSky(Phase ph, WeatherKind wx) {
 const Sheet* artFor(Phase ph) {
   static const char* N[] = {"bg_night", "bg_dawn", "bg_day", "bg_dusk"};
   const Sheet& s = sheetGet(N[ph]);
-  return (s.px && s.n == 1 && s.w * 2 == W && s.h * 2 == ART_H) ? &s : nullptr;
+  return (s.ok() && s.n == 1 && s.w * 2 == W && s.h * 2 == ART_H) ? &s : nullptr;
 }
 
 // Copies the painted background into the cache at 2x, along the bottom of the scene. Overcast
@@ -93,6 +93,7 @@ const Sheet* artFor(Phase ph) {
 // carried on: each column blends from the drawn sky's top colour down into the painting's top row.
 void buildFromArt(const Sheet& a, WeatherKind wx, Phase ph) {
   bool grey = wx == WX_CLOUDS || wx == WX_RAIN || wx == WX_SNOW || wx == WX_FOG || wx == WX_STORM;
+  FrameReader art(a, 0);
   uint16_t gray = hex(wx == WX_STORM ? 0x2a2838 : 0x5a5878);
   int skyRows = (HORIZON - SCENE_Y0 - SCENE_EXTRA) / 2;
   if (SCENE_EXTRA) {
@@ -105,7 +106,7 @@ void buildFromArt(const Sheet& a, WeatherKind wx, Phase ph) {
     uint32_t r = 0, g = 0, bl = 0, n = 0;
     for (int y = 0; y < 2 && y < a.h; y++)
       for (int x = 0; x < a.w; x++, n++) {
-        uint16_t c = a.px[y * a.w + x];
+        uint16_t c = art.at(x, y);
         r += c >> 11; g += (c >> 5) & 63; bl += c & 31;
       }
     uint16_t edge = n ? (uint16_t)(((r / n) << 11) | ((g / n) << 5) | (bl / n)) : top;
@@ -132,7 +133,7 @@ void buildFromArt(const Sheet& a, WeatherKind wx, Phase ph) {
       }
     }
     for (int x = 0; x < a.w; x++) {
-      uint16_t c = a.px[y * a.w + x];
+      uint16_t c = art.at(x, y);
       if (amt) c = blend(c, gray, (uint8_t)amt);
       cblock(x * 2, SCENE_Y0 + SCENE_EXTRA + y * 2, c);
     }
@@ -256,7 +257,7 @@ void sceneDraw(const World& w, float hour, uint32_t ms) {
   cache = cacheBuf;
   int key = ph * 16 + wx;
   const Sheet* art = artFor(ph);
-  const uint16_t* artPx = art ? art->px : nullptr;
+  const void* artPx = art ? art->id() : nullptr;
   if (key != cacheKey || artPx != cacheArt) {
     nDots = 0;
     if (art) {
