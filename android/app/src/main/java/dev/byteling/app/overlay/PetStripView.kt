@@ -4,15 +4,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
+import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Build
 import android.view.View
 import android.view.WindowInsets
 import androidx.core.graphics.withSave
 import kotlin.math.abs
-import kotlin.math.floor
 import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.random.Random
 
 /**
@@ -22,6 +21,11 @@ import kotlin.random.Random
 internal class PetStripView(ctx: Context) : View(ctx) {
     class Look(
         val frames: List<Bitmap>,
+        /** The drawn pixels of all the frames together, in frame pixels. */
+        val content: Rect,
+        /** The tallest creature's drawn height as a share of its frame (the game shows every
+         *  creature's frame at the same size). That one fills the bar; the rest are to scale. */
+        val tallest: Float,
         val alive: Boolean,
         val egg: Boolean,
         val asleep: Boolean,
@@ -98,11 +102,9 @@ internal class PetStripView(ctx: Context) : View(ctx) {
         return insets
     }
 
-    /** Whole-pixel scale that fits 80% of the bar, or a shrink for art taller than that. */
-    private fun scaleFor(frameH: Int): Float {
-        val room = height * 0.8f
-        return if (frameH <= room) floor(room / frameH) else room / frameH
-    }
+    /** Screen px per frame pixel: every frame drawn at the size that makes the tallest
+     *  creature exactly as tall as the bar, as the game draws every frame at one size. */
+    private fun scaleFor(l: Look, frameH: Int) = height / l.tallest.coerceAtLeast(0.05f) / frameH
 
     private fun clearOfCutouts(left: Float, w: Float) =
         cutouts.none { left < it.last && left + w > it.first }
@@ -122,8 +124,9 @@ internal class PetStripView(ctx: Context) : View(ctx) {
         val first = l.frames.firstOrNull() ?: return
         if (width == 0 || height == 0) return
         tick++
-        val s = scaleFor(first.height)
-        val w = first.width * s
+        val s = scaleFor(l, first.height)
+        val w = l.content.width() * s                 // x and w are the drawn pixels, not the frame
+        val speed = height / l.tallest.coerceAtLeast(0.05f) / 48f   // the same pace at every size
         val maxX = (width - w).coerceAtLeast(0f)
         val oldX = x
         val oldPose = pose
@@ -139,9 +142,9 @@ internal class PetStripView(ctx: Context) : View(ctx) {
             !l.alive -> {}
             walking -> {
                 facingRight = targetX > x
-                // One sprite pixel per step; half speed when sick or hurt.
+                // Half speed when sick or hurt.
                 if (!l.sick || tick % 2 == 0) {
-                    val d = min(s, abs(targetX - x))
+                    val d = min(speed, abs(targetX - x))
                     x += if (facingRight) d else -d
                 }
                 pose = if ((tick / 3) % 2 == 0) IDLE_A else IDLE_B
@@ -168,14 +171,14 @@ internal class PetStripView(ctx: Context) : View(ctx) {
         val l = look ?: return
         if (!l.alive || !barShown || x < 0) return
         val bmp = l.frames.getOrNull(pose) ?: l.frames.firstOrNull() ?: return
-        val s = scaleFor(bmp.height)
-        val w = bmp.width * s
-        val h = bmp.height * s
-        val left = x.roundToInt().toFloat()
-        val top = (height - h).roundToInt().toFloat()     // stands on the bar's bottom edge
-        dst.set(left, top, left + w, top + h)
+        val s = scaleFor(l, bmp.height)
+        val left = x - l.content.left * s
+        val top = height - l.content.bottom * s        // the lowest drawn row stands on the bar's bottom edge
+        dst.set(left, top, left + bmp.width * s, top + bmp.height * s)
+        // Mirrored about the drawn pixels' middle, so turning round doesn't make it jump.
+        val mid = x + l.content.width() * s / 2
         c.withSave {
-            if (facingRight) scale(-1f, 1f, dst.centerX(), dst.centerY())
+            if (facingRight) scale(-1f, 1f, mid, dst.centerY())
             drawBitmap(bmp, null, dst, paint)
         }
     }

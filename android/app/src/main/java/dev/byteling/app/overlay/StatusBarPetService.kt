@@ -12,6 +12,7 @@ import android.content.IntentFilter
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Handler
@@ -25,6 +26,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import dev.byteling.app.MainActivity
 import dev.byteling.app.R
+import dev.byteling.app.Sprites
 import dev.byteling.app.nativecore.Core
 import org.json.JSONObject
 import java.util.concurrent.Executors
@@ -48,6 +50,8 @@ class StatusBarPetService : Service() {
     private var lastTick = 0L
     private var sheet = ""
     private var frames: List<Bitmap> = emptyList()
+    private var content = Rect(0, 0, 1, 1)
+    private var tallest = 1f
     private var loadedAt = 0L
 
     private val poll = object : Runnable {
@@ -185,19 +189,56 @@ class StatusBarPetService : Service() {
         val name = st.optString("species", "egg")
         // Reload now and then too, so art imported in Settings turns up.
         if (name != sheet || frames.isEmpty() || now - loadedAt >= RELOAD_SEC) {
-            val n = Core.builtinInfo(name)?.get(2) ?: 1
-            frames = (0 until n.coerceIn(1, 8)).mapNotNull { Core.sheetBitmap(name, it) }
+            val n = frameCount(name)
+            frames = (0 until n).mapNotNull { Core.sheetBitmap(name, it) }
+            content = drawnBox(name, n) ?: Rect(0, 0, frames.firstOrNull()?.width ?: 1, frames.firstOrNull()?.height ?: 1)
+            tallest = tallestShare(name, content)
             sheet = name
             loadedAt = now
         }
         return PetStripView.Look(
             frames = frames,
+            content = content,
+            tallest = tallest,
             alive = st.optInt("alive") != 0,
             egg = st.optString("stage") == "EGG",
             asleep = st.optInt("asleep") != 0,
             calling = st.optInt("calling") != 0,
             sick = st.optInt("sick") != 0 || st.optInt("injured") != 0,
         )
+    }
+
+    private fun frameCount(name: String) = (Core.builtinInfo(name)?.get(2) ?: 1).coerceIn(1, 8)
+
+    /** The drawn (non-transparent) pixels of all of a sheet's frames together, or null if none. */
+    private fun drawnBox(name: String, n: Int): Rect? {
+        var box: Rect? = null
+        for (f in 0 until n) {
+            val a = Core.sheetFrame(name, f) ?: continue
+            val w = a[0]
+            val h = a[1]
+            for (y in 0 until h) for (x in 0 until w) {
+                if (a[2 + y * w + x] ushr 24 == 0) continue
+                val b = box
+                if (b == null) box = Rect(x, y, x + 1, y + 1) else b.union(x, y, x + 1, y + 1)
+            }
+        }
+        return box
+    }
+
+    /** The tallest drawn height, as a share of the frame, across the egg and every creature in the
+     *  roster (custom art included). The game shows each creature's frame at the same size, so this
+     *  is what decides how big each one looks next to the others. */
+    private fun tallestShare(current: String, currentBox: Rect): Float {
+        var best = currentBox.height().toFloat() / (frames.firstOrNull()?.height ?: currentBox.height())
+        val sheets = Sprites.FORMS.keys + "egg"
+        for (name in sheets) {
+            if (name == current) continue
+            val h = Core.builtinInfo(name)?.let { Core.sheetFrame(name, 0)?.get(1) } ?: continue
+            val box = drawnBox(name, frameCount(name)) ?: continue
+            best = maxOf(best, box.height().toFloat() / h)
+        }
+        return best.coerceIn(0.05f, 1f)
     }
 
     companion object {
