@@ -146,6 +146,8 @@ class MainActivity : ComponentActivity() {
         vm.nearby.setForeground(true)
         steps.start()
         androidx.core.app.NotificationManagerCompat.from(this).cancel(PetWorker.NOTE_ID)
+        // Also catches the return from "Display over other apps" after the user allowed it.
+        dev.byteling.app.overlay.StatusBarPet.sync(this)
     }
 
     override fun onPause() {

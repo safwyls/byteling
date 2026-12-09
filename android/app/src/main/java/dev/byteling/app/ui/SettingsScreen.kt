@@ -36,7 +36,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.byteling.app.AppViewModel
+import dev.byteling.app.overlay.StatusBarPet
 import dev.byteling.app.Sprites
 import dev.byteling.app.nativecore.Core
 
@@ -67,6 +69,7 @@ fun SettingsScreen(vm: AppViewModel, onSay: (String) -> Unit) {
             Text("While the app is closed, the pet is checked every 15 minutes (Android's shortest interval).",
                 color = Pal.dim, fontSize = 12.sp)
         }
+        StatusBarCard()
         HandheldCard()
         Card("Your phone's Byteling") {
             val s = pet
@@ -106,6 +109,35 @@ fun SettingsScreen(vm: AppViewModel, onSay: (String) -> Unit) {
         confirmButton = { TextButton(onClick = { newEgg = false; vm.petNewEgg() }) { Text("New egg") } },
         dismissButton = { TextButton(onClick = { newEgg = false }) { Text("Cancel") } },
     )
+}
+
+/** The pet walking along the top of the screen, under the clock and icons. */
+@Composable
+private fun StatusBarCard() {
+    val ctx = LocalContext.current
+    var on by remember { mutableStateOf(StatusBarPet.wanted(ctx)) }
+    var allowed by remember { mutableStateOf(StatusBarPet.allowed(ctx)) }
+    // Back from the permission page, or "Bring it in" pressed on the notification.
+    LifecycleResumeEffect(Unit) {
+        on = StatusBarPet.wanted(ctx)
+        allowed = StatusBarPet.allowed(ctx)
+        onPauseOrDispose {}
+    }
+    Card("Status bar") {
+        ToggleRow("Let your Byteling walk along the status bar", on) {
+            on = it
+            StatusBarPet.setWanted(ctx, it)
+            if (it && !allowed) ctx.startActivity(StatusBarPet.permissionIntent(ctx))
+            else StatusBarPet.sync(ctx)
+        }
+        Text("It walks behind the clock and icons, sleeps when your pet sleeps, and hides when an app goes " +
+            "full screen. Android shows a notification while it's out, and draws it slightly see-through.",
+            color = Pal.dim, fontSize = 12.sp)
+        if (on && !allowed) {
+            Text("Needs \"Display over other apps\" for Byteling.", color = Pal.warn, fontSize = 12.sp)
+            OutlinedButton(onClick = { ctx.startActivity(StatusBarPet.permissionIntent(ctx)) }) { Text("Allow it") }
+        }
+    }
 }
 
 /** For a handheld with buttons (RG Rotate and the like): start in the pet instead of a launcher. */
