@@ -109,14 +109,27 @@ internal class PetStripView(ctx: Context) : View(ctx) {
     private fun clearOfCutouts(left: Float, w: Float) =
         cutouts.none { left < it.last && left + w > it.first }
 
-    /** Somewhere to go: random, clear of the cutout, and not right where it already is. */
-    private fun pickSpot(w: Float, maxX: Float): Float {
-        if (maxX <= 0f) return 0f
+    /** Where the pet's left edge may be: between the clock (with the notification icons after it)
+     *  and the system icons, so it never walks behind either. Android doesn't say where those are,
+     *  so these are fixed widths, measured on One UI with a few of each showing. Mirrored for
+     *  right-to-left languages, where the clock is on the right. The whole width if that's too tight. */
+    private fun walkRange(w: Float): ClosedFloatingPointRange<Float> {
+        val d = resources.displayMetrics.density
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        val lo = (if (rtl) ICONS_DP else CLOCK_DP) * d
+        val hi = width - (if (rtl) CLOCK_DP else ICONS_DP) * d - w
+        return if (hi - lo >= w) lo..hi else 0f..(width - w).coerceAtLeast(0f)
+    }
+
+    /** Somewhere to go in [r]: random, clear of the cutout, and not right where it already is. */
+    private fun pickSpot(w: Float, r: ClosedFloatingPointRange<Float>): Float {
+        val span = r.endInclusive - r.start
+        if (span <= 0f) return r.start
         repeat(12) {
-            val c = Random.nextFloat() * maxX
+            val c = r.start + Random.nextFloat() * span
             if (clearOfCutouts(c, w) && (x < 0 || abs(c - x) > w)) return c
         }
-        return Random.nextFloat() * maxX
+        return r.start + Random.nextFloat() * span
     }
 
     private fun step() {
@@ -127,16 +140,18 @@ internal class PetStripView(ctx: Context) : View(ctx) {
         val s = scaleFor(l, first.height)
         val w = l.content.width() * s                 // x and w are the drawn pixels, not the frame
         val speed = height / l.tallest.coerceAtLeast(0.05f) / 48f   // the same pace at every size
-        val maxX = (width - w).coerceAtLeast(0f)
+        val range = walkRange(w)
         val oldX = x
         val oldPose = pose
         val oldFacing = facingRight
-        if (x < 0) { x = pickSpot(w, maxX); targetX = x }
-        x = x.coerceIn(0f, maxX)
+        if (x < 0) { x = pickSpot(w, range); targetX = x }
+        x = x.coerceIn(0f, (width - w).coerceAtLeast(0f))
 
-        // Staying put (asleep, calling, an egg) behind the camera would hide it: move out first.
+        // Outside its stretch (after a rotation, say), or staying put (asleep, calling, an egg)
+        // behind the camera where it would be hidden: walk somewhere better first.
         val still = l.egg || l.asleep || l.calling
-        if (still && !walking && !clearOfCutouts(x, w)) { targetX = pickSpot(w, maxX); walking = true }
+        val outside = x < range.start - 0.5f || x > range.endInclusive + 0.5f
+        if (!walking && (outside || (still && !clearOfCutouts(x, w)))) { targetX = pickSpot(w, range); walking = true }
 
         when {
             !l.alive -> {}
@@ -160,7 +175,7 @@ internal class PetStripView(ctx: Context) : View(ctx) {
             else -> {
                 if (happyTicks > 0) { happyTicks--; pose = HAPPY }
                 else pose = if ((tick / 6) % 2 == 0) IDLE_A else IDLE_B
-                if (--waitTicks <= 0) { targetX = pickSpot(w, maxX); walking = true }
+                if (--waitTicks <= 0) { targetX = pickSpot(w, range); walking = true }
             }
         }
         if (pose >= l.frames.size) pose = 0
@@ -185,6 +200,10 @@ internal class PetStripView(ctx: Context) : View(ctx) {
 
     private companion object {
         const val TICK_MS = 100L
+        // Kept clear at the clock's end (clock and about three notification icons) and at the other
+        // end (battery, signal, Wi-Fi, mute, NFC, Bluetooth), in dp, from an S26+ on One UI.
+        const val CLOCK_DP = 112f
+        const val ICONS_DP = 136f
         // Creature sheet frames: idle A, idle B, happy, refuse, eat A, eat B, sleep, attack.
         const val IDLE_A = 0
         const val IDLE_B = 1

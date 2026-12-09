@@ -130,8 +130,8 @@ private fun StatusBarCard() {
             if (it && !allowed) ctx.startActivity(StatusBarPet.permissionIntent(ctx))
             else StatusBarPet.sync(ctx)
         }
-        Text("It walks behind the clock and icons, sleeps when your pet sleeps, and hides when an app goes " +
-            "full screen. Android shows a notification while it's out, and draws it slightly see-through.",
+        Text("It walks between the clock and the icons on the right, sleeps when your pet sleeps, and hides " +
+            "when an app goes full screen. Android draws it slightly see-through.",
             color = Pal.dim, fontSize = 12.sp)
         if (on && !allowed) {
             Text("Needs \"Display over other apps\" for Byteling.", color = Pal.warn, fontSize = 12.sp)

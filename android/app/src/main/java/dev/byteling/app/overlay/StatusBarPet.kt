@@ -1,10 +1,10 @@
 package dev.byteling.app.overlay
 
+import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.provider.Settings
-import androidx.core.content.ContextCompat
 import androidx.core.content.edit
 import androidx.core.net.toUri
 
@@ -28,11 +28,16 @@ object StatusBarPet {
     fun permissionIntent(ctx: Context): Intent =
         Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, "package:${ctx.packageName}".toUri())
 
-    /** Starts or stops the walker to match the setting and the permission. */
+    private var window: StatusBarWindow? = null
+
+    /** Puts the pet out or brings it in to match the setting and the permission. Main thread. */
     fun sync(ctx: Context) {
-        val i = Intent(ctx, StatusBarPetService::class.java)
-        if (wanted(ctx) && allowed(ctx)) runCatching { ContextCompat.startForegroundService(ctx, i) }
-        else ctx.stopService(i)
+        val app = ctx.applicationContext
+        // 1.5.0 held it with a foreground service and its notification; that channel is gone now.
+        app.getSystemService(NotificationManager::class.java)?.deleteNotificationChannel("statusbar")
+        val want = wanted(app) && allowed(app)
+        if (want && window == null) window = StatusBarWindow(app).takeIf { it.open() }
+        else if (!want) { window?.close(); window = null }
     }
 }
 

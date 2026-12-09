@@ -20,11 +20,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Android 10+: the step counter (walking gives the pet energy). -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
-    <!-- The pet walking along the status bar (off until Settings turns it on): an overlay window
-         held by a foreground service, put back after a reboot. -->
+    <!-- The pet walking along the status bar (off until Settings turns it on): an overlay window,
+         put back after a reboot. -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <!-- The board link is optional: the pet works without Bluetooth. -->
@@ -60,14 +58,6 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity-alias>
-        <service
-            android:name=".overlay.StatusBarPetService"
-            android:exported="false"
-            android:foregroundServiceType="specialUse">
-            <property
-                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Keeps the user's virtual pet visible, walking along the top of the screen, while they have turned this on in the app's settings." />
-        </service>
         <receiver
             android:name=".overlay.StatusBarPetBoot"
             android:exported="true">

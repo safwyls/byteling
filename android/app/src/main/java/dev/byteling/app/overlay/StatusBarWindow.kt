@@ -1,48 +1,43 @@
 package dev.byteling.app.overlay
 
-import android.app.Notification
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
-import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.hardware.input.InputManager
 import android.os.Build
 import android.os.Handler
-import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
 import android.view.Gravity
 import android.view.WindowInsets
 import android.view.WindowManager
-import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import dev.byteling.app.MainActivity
-import dev.byteling.app.R
 import dev.byteling.app.Sprites
 import dev.byteling.app.nativecore.Core
 import org.json.JSONObject
 import java.util.concurrent.Executors
 
 /**
- * Holds the status-bar walker's window. It's a foreground service because Android stops plain
- * background services within a minute, which would take the window with it.
+ * The status-bar walker's window and the loop that feeds it the pet's state.
  *
- * The pet's state comes from the game core: read every [POLL_MS], and while the app is closed the
- * service also brings the pet up to date every [TICK_SEC] so it falls asleep and wakes on time
- * (the 15-minute PetWorker still does the saving and the "calling" notification as before).
+ * No service and no notification: the window belongs to the application context, and Android
+ * ranks a process with a visible overlay window as perceptible, so it isn't killed in the
+ * ordinary way while the pet is out. It can still go under real memory pressure or One UI's
+ * battery management; then it comes back the next time the app opens or the phone boots.
+ *
+ * The pet's state comes from the game core: read every [POLL_MS], and while the app is closed it
+ * also brings the pet up to date every [TICK_SEC] so it falls asleep and wakes on time (the
+ * 15-minute PetWorker still does the saving and the "calling" notification as before).
  */
-class StatusBarPetService : Service() {
+internal class StatusBarWindow(private val ctx: Context) {
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor()
-    private var wm: WindowManager? = null
+    private val wm = ctx.getSystemService(WindowManager::class.java)
     private var strip: PetStripView? = null
     private var screenOn = true
 
@@ -62,63 +57,18 @@ class StatusBarPetService : Service() {
     }
 
     private val screen = object : BroadcastReceiver() {
-        override fun onReceive(ctx: Context, intent: Intent) {
+        override fun onReceive(c: Context, intent: Intent) {
             screenOn = intent.action == Intent.ACTION_SCREEN_ON
             strip?.running = screenOn
             if (screenOn) refresh()
         }
     }
 
-    override fun onBind(intent: Intent?): IBinder? = null
-
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // "Bring it in" on the notification comes through plain startService.
-        if (intent?.action == ACTION_STOP) {
-            StatusBarPet.setWanted(this, false)
-            stopSelf()
-            return START_NOT_STICKY
-        }
-        // Everything else is startForegroundService, so it has to go foreground even when about to stop.
-        if (!goForeground()) { stopSelf(); return START_NOT_STICKY }
-        if (!StatusBarPet.wanted(this) || !StatusBarPet.allowed(this)) { stopSelf(); return START_NOT_STICKY }
-        if (strip == null && !addStrip()) { stopSelf(); return START_NOT_STICKY }
-        return START_STICKY
-    }
-
-    override fun onDestroy() {
-        main.removeCallbacks(poll)
-        runCatching { unregisterReceiver(screen) }
-        strip?.let { v -> runCatching { wm?.removeView(v) } }
-        strip = null
-        worker.shutdown()
-        super.onDestroy()
-    }
-
-    private fun goForeground(): Boolean = runCatching {
-        val nm = getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Byteling in the status bar", NotificationManager.IMPORTANCE_MIN))
-        val open = PendingIntent.getActivity(this, 0, Intent(this, MainActivity::class.java)
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
-        val stop = PendingIntent.getService(this, 1, Intent(this, StatusBarPetService::class.java)
-            .setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
-        val n: Notification = NotificationCompat.Builder(this, CHANNEL)
-            .setSmallIcon(R.drawable.ic_launcher_fg)
-            .setContentTitle("Your Byteling is in the status bar")   // the core may not be loaded yet
-            .setContentIntent(open)
-            .addAction(0, "Bring it in", stop)
-            .setOngoing(true)
-            .setSilent(true)
-            .setPriority(NotificationCompat.PRIORITY_MIN)
-            .build()
-        if (Build.VERSION.SDK_INT >= 34) startForeground(NOTE_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
-        else startForeground(NOTE_ID, n)
-    }.isSuccess
-
-    private fun addStrip(): Boolean {
-        val wm = getSystemService(WindowManager::class.java)
-        val v = PetStripView(this)
+    /** Adds the window. False if Android refused it (permission withdrawn, say). */
+    fun open(): Boolean {
+        val v = PetStripView(ctx)
         val lp = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.MATCH_PARENT, barHeight(wm),
+            WindowManager.LayoutParams.MATCH_PARENT, barHeight(),
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
@@ -137,17 +87,16 @@ class StatusBarPetService : Service() {
             // (0.8), and caps windows like this one to it anyway. Touches only reach this strip when
             // an app has hidden the status bar; the pet isn't drawn then, but the window is still there.
             if (Build.VERSION.SDK_INT >= 31)
-                alpha = getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch
+                alpha = ctx.getSystemService(InputManager::class.java).maximumObscuringOpacityForTouch
         }
         v.onBarHeight = { h ->
             if (lp.height != h) { lp.height = h; runCatching { wm.updateViewLayout(v, lp) } }
         }
         if (runCatching { wm.addView(v, lp) }.isFailure) return false
-        this.wm = wm
         strip = v
-        screenOn = getSystemService(PowerManager::class.java).isInteractive
+        screenOn = ctx.getSystemService(PowerManager::class.java).isInteractive
         v.running = screenOn
-        ContextCompat.registerReceiver(this, screen, IntentFilter().apply {
+        ContextCompat.registerReceiver(ctx, screen, IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
         }, ContextCompat.RECEIVER_NOT_EXPORTED)
@@ -155,14 +104,23 @@ class StatusBarPetService : Service() {
         return true
     }
 
-    private fun barHeight(wm: WindowManager): Int {
+    fun close() {
+        main.removeCallbacks(poll)
+        runCatching { ctx.unregisterReceiver(screen) }
+        strip?.let { v -> runCatching { wm.removeView(v) } }
+        strip = null
+        worker.shutdown()
+    }
+
+    private fun barHeight(): Int {
         if (Build.VERSION.SDK_INT >= 30) {
             val h = wm.currentWindowMetrics.windowInsets.getInsetsIgnoringVisibility(WindowInsets.Type.statusBars()).top
             if (h > 0) return h
         }
         @Suppress("DiscouragedApi", "InternalInsetResource")
-        val id = resources.getIdentifier("status_bar_height", "dimen", "android")
-        return if (id != 0) resources.getDimensionPixelSize(id) else (24 * resources.displayMetrics.density).toInt()
+        val res = ctx.resources
+        val id = res.getIdentifier("status_bar_height", "dimen", "android")
+        return if (id != 0) res.getDimensionPixelSize(id) else (24 * res.displayMetrics.density).toInt()
     }
 
     private fun refresh() {
@@ -179,10 +137,10 @@ class StatusBarPetService : Service() {
     private fun readPet(): PetStripView.Look {
         val now = Core.nowSec()
         var st = JSONObject(Core.command("state"))
-        // Not loaded yet (the service started without the app), or the app is closed and the pet
+        // Not loaded yet (started at boot, without the app), or the app is closed and the pet
         // hasn't been brought up to date for a while: tick it, the same way PetWorker does.
         if (!st.has("species") || (!MainActivity.inForeground && now - lastTick >= TICK_SEC)) {
-            Core.backgroundTick(filesDir.absolutePath, now, Core.tzOffset())
+            Core.backgroundTick(ctx.filesDir.absolutePath, now, Core.tzOffset())
             lastTick = now
             st = JSONObject(Core.command("state"))
         }
@@ -241,10 +199,7 @@ class StatusBarPetService : Service() {
         return best.coerceIn(0.05f, 1f)
     }
 
-    companion object {
-        private const val CHANNEL = "statusbar"
-        private const val NOTE_ID = 2          // PetWorker's calling notification is 1
-        const val ACTION_STOP = "dev.byteling.app.STATUSBAR_STOP"
+    private companion object {
         private const val POLL_MS = 15_000L
         private const val TICK_SEC = 180L
         private const val RELOAD_SEC = 600L
