@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.os.Build
+import android.util.Log
 import android.view.View
 import android.view.WindowInsets
 import androidx.core.graphics.withSave
@@ -112,14 +113,23 @@ internal class PetStripView(ctx: Context) : View(ctx) {
     /** Where the pet's left edge may be: between the clock (with the notification icons after it)
      *  and the system icons, so it never walks behind either. Android doesn't say where those are,
      *  so these are fixed widths, measured on One UI with a few of each showing. Mirrored for
-     *  right-to-left languages, where the clock is on the right. The whole width if that's too tight. */
+     *  right-to-left languages, where the clock is on the right. If the gap is too tight to walk in,
+     *  it stands in the middle of it; it never gets the whole width. */
     private fun walkRange(w: Float): ClosedFloatingPointRange<Float> {
         val d = resources.displayMetrics.density
         val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
         val lo = (if (rtl) ICONS_DP else CLOCK_DP) * d
         val hi = width - (if (rtl) CLOCK_DP else ICONS_DP) * d - w
-        return if (hi - lo >= w) lo..hi else 0f..(width - w).coerceAtLeast(0f)
+        val r = if (hi - lo >= w) lo..hi
+            else ((lo + hi) / 2).coerceIn(0f, (width - w).coerceAtLeast(0f)).let { it..it }
+        if (r != lastRange) {
+            lastRange = r
+            Log.i(TAG, "walk range ${r.start.toInt()}..${r.endInclusive.toInt()} px: width $width, density $d, " +
+                "pet ${w.toInt()} px, rtl $rtl")
+        }
+        return r
     }
+    private var lastRange: ClosedFloatingPointRange<Float>? = null
 
     /** Somewhere to go in [r]: random, clear of the cutout, and not right where it already is. */
     private fun pickSpot(w: Float, r: ClosedFloatingPointRange<Float>): Float {
@@ -145,13 +155,13 @@ internal class PetStripView(ctx: Context) : View(ctx) {
         val oldPose = pose
         val oldFacing = facingRight
         if (x < 0) { x = pickSpot(w, range); targetX = x }
-        x = x.coerceIn(0f, (width - w).coerceAtLeast(0f))
+        // Never outside its stretch, whatever moved it there (a rotation, a bigger form): it hops in.
+        x = x.coerceIn(range.start, range.endInclusive)
+        targetX = targetX.coerceIn(range.start, range.endInclusive)
 
-        // Outside its stretch (after a rotation, say), or staying put (asleep, calling, an egg)
-        // behind the camera where it would be hidden: walk somewhere better first.
+        // Staying put (asleep, calling, an egg) behind the camera would hide it: move out first.
         val still = l.egg || l.asleep || l.calling
-        val outside = x < range.start - 0.5f || x > range.endInclusive + 0.5f
-        if (!walking && (outside || (still && !clearOfCutouts(x, w)))) { targetX = pickSpot(w, range); walking = true }
+        if (still && !walking && !clearOfCutouts(x, w)) { targetX = pickSpot(w, range); walking = true }
 
         when {
             !l.alive -> {}
@@ -187,11 +197,14 @@ internal class PetStripView(ctx: Context) : View(ctx) {
         if (!l.alive || !barShown || x < 0) return
         val bmp = l.frames.getOrNull(pose) ?: l.frames.firstOrNull() ?: return
         val s = scaleFor(l, bmp.height)
-        val left = x - l.content.left * s
+        // Clamped here too, so even a frame drawn before the next step can't land behind the icons.
+        val r = walkRange(l.content.width() * s)
+        val px = x.coerceIn(r.start, r.endInclusive)
+        val left = px - l.content.left * s
         val top = height - l.content.bottom * s        // the lowest drawn row stands on the bar's bottom edge
         dst.set(left, top, left + bmp.width * s, top + bmp.height * s)
         // Mirrored about the drawn pixels' middle, so turning round doesn't make it jump.
-        val mid = x + l.content.width() * s / 2
+        val mid = px + l.content.width() * s / 2
         c.withSave {
             if (facingRight) scale(-1f, 1f, mid, dst.centerY())
             drawBitmap(bmp, null, dst, paint)
@@ -199,6 +212,7 @@ internal class PetStripView(ctx: Context) : View(ctx) {
     }
 
     private companion object {
+        const val TAG = "BytelingStrip"
         const val TICK_MS = 100L
         // Kept clear at the clock's end (clock and about three notification icons) and at the other
         // end (battery, signal, Wi-Fi, mute, NFC, Bluetooth), in dp, from an S26+ on One UI.
