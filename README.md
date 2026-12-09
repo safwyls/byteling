@@ -5,7 +5,7 @@ radios put to work: device-to-device battles over ESP-NOW, a web page on your ne
 for a phone app, the real clock and your local weather.
 
 One game core runs on every target: the Waveshare **ESP32-S3-LCD-1.47B**, **ESP32-C6-Touch-LCD-1.47**
-and **ESP32-S3-Touch-AMOLED-1.8**, an **Android app** (phones and Android handhelds), and the **Miyoo
+and **ESP32-S3-Touch-AMOLED-1.8**, an **Android app** (phones and Android handhelds), Amazfit **Zepp OS watches** (the rules only), and the **Miyoo
 Mini / Mini+**. Pets, settings and history are the same bytes everywhere, so a pet can move between them.
 
 All creatures are original designs: things from the void between stars, not animals. There are 26
@@ -338,6 +338,34 @@ when the pet calls. The pet lives in `App/Byteling/data` in the same files the A
 Mini has no clock, so time there only moves while it's on. `tools/run_miyoo_test.sh` runs the ARM
 build under qemu with a file for a screen and scripted buttons.
 
+## Amazfit watches (Zepp OS)
+
+`firmware/zepp/app` is a Zepp OS mini program for round 480×480 watches with API level 4.0 or
+later. It's built for the Amazfit Balance 2 / Balance 2 XT. A Zepp mini program can only run
+JavaScript, so `tools/build_zepp_core.sh` compiles the rules (`pet`, `species`, `battle`,
+`history`, `settings`) to wasm with zig and then to plain JS with binaryen's `wasm2js`. The pet
+lives by the same code as every other target and saves the same `pet.bin`, `settings.bin` and
+`hist.bin`. `ui.cpp` doesn't come along: it draws into a framebuffer, and Zepp's canvas can't show
+one. The watch draws its own screens with Zepp widgets and the 60 px art at 3x.
+
+    pip install ziglang && npm i -g binaryen @zeppos/zeus-cli
+    sh firmware/tools/build_zepp.sh          # core, images, version, then zeus build
+    cd firmware/zepp/app && zeus preview     # scan the QR code in the Zepp app (developer mode)
+
+`build_zepp.sh` with `NO_ZEUS=1` stops before `zeus build`. Set your own `appId` in
+`firmware/zepp/app/app.json` (from the Zepp developer console) before you publish it.
+
+On the watch you get the home scene with both hearts rows, feed (meat, protein, treats, energy
+jars), charge training, battles against the computer, clean, lights, medicine, the status page,
+settings (level, death, steps, new egg), hatching, evolving and death. Swipe right to go back. The
+watch's step count gives energy, as on the boards that count steps.
+
+What it can't do: LINK battles and gifts, the web page, Wi-Fi time and weather, sound, and shake
+training. The pet is caught up from the clock each time the app opens, so it can't buzz you while
+the app is closed. `tools/run_zepp_core_test.sh` checks that the JS rules match the C++ byte for
+byte. `tools/run_zepp_app_test.sh` runs the page in Node against a mock of the `@zos` APIs and
+draws every screen to PNGs.
+
 ## Your own sprites
 
 Every piece of art can be replaced without rebuilding the firmware: all 32 creatures (retired
@@ -410,6 +438,8 @@ page (`web_page.h`) in headless Chromium, fed the simulator's JSON and the built
 This build compiles and passes the desktop tests, but hasn't run on a board yet. Things to check
 first:
 - The landscape orientation (`MADCTL` in `lcd.cpp`; the *Flip* setting swaps the two rotations).
+- The Zepp OS watch app: it has run only against the mock APIs in Node (`run_zepp_app_test.sh`),
+  not in the Zepp simulator or on a watch.
 - The tilt direction (`TILT_SIGN`).
 - The shake thresholds (`SHAKE_G`).
 - WiFi, BLE and ESP-NOW running together on one radio.

@@ -3,7 +3,10 @@
 One game core (`firmware/byteling/`: pet rules, UI, sprites, API) runs on every target:
 ESP32-S3-LCD-1.47B, ESP32-C6-Touch-LCD-1.47 and ESP32-S3-Touch-AMOLED-1.8 (Arduino,
 `firmware/byteling/`), the Android app (NDK, `android/`) and the Miyoo Mini (Onion OS,
-`firmware/miyoo/`). A change to the core changes all of them. (The Wio Tracker L1 E-Ink port was
+`firmware/miyoo/`). A change to the core changes all of them. The Amazfit watch app
+(`firmware/zepp/`) uses only the rules (`pet`, `species`, `battle`, `history`, `settings`),
+compiled to JS through `firmware/zepp/core/zepp_core.cpp`. Its screens are its own
+(`firmware/zepp/app/page/index.page.js`), so a UI change in `ui.cpp` doesn't reach the watch. (The Wio Tracker L1 E-Ink port was
 dropped in Dec 2026; it's in git history before that.)
 
 ## Hard constraints
@@ -33,9 +36,11 @@ dropped in Dec 2026; it's in git history before that.)
     bash firmware/tools/run_sim.sh          # colour UI, 131 frames (SIM_FLAGS="-DGFX_H=263 -DSPRITES_HD=1": tall)
     sh firmware/tools/run_miyoo_test.sh     # Miyoo build under qemu-arm
     sh android/tools/jni-test/run.sh        # app's native core
+    sh firmware/tools/run_zepp_core_test.sh # watch: JS rules == C++ (after build_zepp_core.sh)
+    sh firmware/tools/run_zepp_app_test.sh  # watch: the page against mock @zos APIs
 
 Then build all targets (`firmware/tools/build.sh`, `build_c6.sh`, `build_amoled.sh`, `build_miyoo.sh`,
-`./gradlew assembleRelease` in `android/`). Read the diff before calling it done.
+`build_zepp.sh`, `./gradlew assembleRelease` in `android/`). Read the diff before calling it done.
 
 The desktop tests can't see sleep, heap fragmentation or radio behaviour. Changes in those areas
 need the board's serial log before they're called fixed.

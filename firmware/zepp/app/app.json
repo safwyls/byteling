@@ -1,0 +1,50 @@
+{
+  "configVersion": "v3",
+  "app": {
+    "appId": 1099125,
+    "appName": "Byteling",
+    "appType": "app",
+    "version": {
+      "code": 10501,
+      "name": "1.5.1"
+    },
+    "icon": "icon.png",
+    "vender": "safwyls",
+    "description": "A virtual pet from the void between stars"
+  },
+  "permissions": [
+    "data:user.hd.step"
+  ],
+  "runtime": {
+    "apiVersion": {
+      "compatible": "4.0",
+      "target": "4.0",
+      "minVersion": "4.0"
+    }
+  },
+  "debug": false,
+  "targets": {
+    "gt": {
+      "module": {
+        "page": {
+          "pages": [
+            "page/index.page"
+          ]
+        }
+      },
+      "platforms": [
+        {
+          "st": "r",
+          "sr": "w480"
+        }
+      ],
+      "designWidth": 480
+    }
+  },
+  "i18n": {
+    "en-US": {
+      "appName": "Byteling"
+    }
+  },
+  "defaultLanguage": "en-US"
+}

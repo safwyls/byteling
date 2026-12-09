@@ -1,0 +1,6 @@
+{
+  "name": "byteling-zepp",
+  "version": "1.5.1",
+  "private": true,
+  "description": "Byteling for Zepp OS watches (build with firmware/tools/build_zepp.sh, then zeus build)"
+}

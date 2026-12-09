@@ -1,0 +1,51 @@
+# One pet's first days, the same on the native build and the JS one (run_zepp_core_test.sh).
+# start <unix> <seed> | tick <seconds forward> | meat | protein | clean | medic | lights <0/1>
+# train <0/1> | steps <n> | battle <seed> <bonus> | item <n> | newegg <seed>
+start 1765296000 12345
+lights 1
+tick 600
+tick 3600
+meat
+meat
+protein
+tick 7200
+clean
+tick 3600
+train 1
+train 0
+steps 2500
+tick 21600
+meat
+meat
+meat
+meat
+lights 0
+tick 28800
+lights 1
+tick 3600
+meat
+protein
+protein
+clean
+medic
+tick 86400
+meat
+meat
+train 1
+train 1
+battle 99 12
+battle 1234 0
+tick 172800
+clean
+medic
+meat
+meat
+meat
+tick 259200
+battle 7 15
+meat
+protein
+tick 604800
+tick 1209600
+newegg 42
+tick 1200
